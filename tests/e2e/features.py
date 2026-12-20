@@ -45,7 +45,7 @@ async def main():
         ok('Where can it go?' in weak, 'needs-practice list shows the missed quiz')
         await pg.screenshot(path=os.path.join(HERE, 'grown.png'), full_page=True)
         rows = await pg.evaluate("document.querySelectorAll('#gbody table')[0].rows.length")
-        ok(rows == 29, f'lesson table has every lesson ({rows - 1})')
+        ok(rows == 43, f'lesson table has every lesson ({rows - 1})')
         # practice
         await pg.click('#g-back'); await pg.wait_for_timeout(300)
         ok(not await pg.evaluate("document.getElementById('l-prac').disabled"), 'practice turns on after a finished lesson')

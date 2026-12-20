@@ -91,6 +91,47 @@ const Quest = (() => {
     for (let d = 1; d <= plies; d += 2) { const m = win(d); if (m) return m; }
     return null;
   }
-  return { parse, monsters, solve, zone, battleWinner, winningMove };
+  // Move names like e2e4 / e7e8q, for opening lines
+  const sqName = (g, s) => 'abcdefgh'[s % g.W] + (((s / g.W) | 0) + 1);
+  const moveStr = (g, m) => sqName(g, m.from) + sqName(g, m.to) + (m.promo || '');
+  const findMove = (E, g, str) => E.legal(g).find(m => moveStr(g, m) === str);
+  // First moves that force checkmate within n moves of the side to move
+  function mateIn(E, g, n) {
+    const forced = k => { for (const m of E.legal(g)) { if (m.promo && m.promo !== 'q') continue; E.make(g, m); const ok = allLose(k); E.unmake(g); if (ok) return true; } return false; };
+    const allLose = k => { // opponent to move
+      const ms = E.legal(g);
+      if (!ms.length) return E.inCheck(g, g.turn);
+      if (k <= 1) return false;
+      for (const m of ms) { E.make(g, m); const ok = forced(k - 1); E.unmake(g); if (!ok) return false; }
+      return true;
+    };
+    const out = [];
+    for (const m of E.legal(g)) { if (m.promo && m.promo !== 'q') continue; E.make(g, m); if (allLose(n)) out.push(m); E.unmake(g); }
+    return out;
+  }
+  // Endgame coach for king + queen/rook(s) vs king: take away the king's squares, push it to the edge,
+  // bring your king closer; never stalemate, never leave a piece hanging.
+  function squeezeHint(E, g) {
+    const W = g.W, H = g.H, fr = s => [s % W, (s / W) | 0];
+    let best = null, bestV = -1e9;
+    for (const m of E.legal(g)) {
+      if (m.promo && m.promo !== 'q') continue;
+      E.make(g, m);
+      const replies = E.legal(g), check = E.inCheck(g, 'b');
+      let v;
+      if (!replies.length) v = check ? 1e6 : -1e6;
+      else {
+        const hang = g.board[m.to].t !== 'k' && E.attacked(g, m.to, 'b') && !E.attacked(g, m.to, 'w');
+        const bk = fr(E.kingSq(g, 'b')), wk = fr(E.kingSq(g, 'w'));
+        const edge = Math.min(bk[0], W - 1 - bk[0]) + Math.min(bk[1], H - 1 - bk[1]);
+        const dist = Math.max(Math.abs(bk[0] - wk[0]), Math.abs(bk[1] - wk[1]));
+        v = -40 * replies.length - 25 * edge - 8 * dist - (hang ? 5000 : 0) + (check ? 3 : 0) + Math.random();
+      }
+      E.unmake(g);
+      if (v > bestV) { bestV = v; best = m; }
+    }
+    return best;
+  }
+  return { parse, monsters, solve, zone, battleWinner, winningMove, sqName, moveStr, findMove, mateIn, squeezeHint };
 })();
 if (typeof module !== 'undefined') module.exports = Quest;

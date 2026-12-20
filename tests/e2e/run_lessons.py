@@ -50,14 +50,18 @@ async def main():
                 elif st['t'] == 'pick':
                     await tap(st['sq']); await settle()
                 elif st['t'] == 'battle':
-                    for turn in range(80):
+                    for turn in range(140):
                         if await done() or await stepidx() != si: break
                         ok = await pg.evaluate("!document.getElementById('lp-hint').disabled")
                         if not ok: await pg.wait_for_timeout(250); continue
                         await pg.click('#lp-hint'); await pg.wait_for_timeout(150)
                         h = await pg.evaluate("(()=>{const s=document.querySelector('.sq.sel');const t=[...document.querySelectorAll('.sq.hint')].find(d=>d!==s);return t?+t.dataset.s:null})()")
                         if h is None: await pg.wait_for_timeout(250); continue
-                        await tap(h); await settle(); await pg.wait_for_timeout(900)
+                        await tap(h); await pg.wait_for_timeout(200)
+                        if await pg.evaluate("document.getElementById('ov-promo').classList.contains('on')"):
+                            pr = await pg.evaluate("document.getElementById('lp-hint').dataset.promo || 'q'")
+                            await pg.click(f'#promos button[data-t="{pr}"]')
+                        await settle(); await pg.wait_for_timeout(900)
                 if si == 0 and li == START: pass
             for _ in range(60):
                 if await done(): break

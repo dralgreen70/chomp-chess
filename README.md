@@ -11,9 +11,13 @@ Kid-friendly chess for ages 5–10, built for the iPad. Toy army men battle sill
 - Glowing legal moves, a Chomp Zone that shows pieces in danger, unlimited undo and a hint button
 - Six capture animations (swallow-and-burp, stomp, tail-whack, grenade, sword clang, cannon pop), synthesized sound effects and spoken prompts
 
-**Lessons** (28 lessons in 8 units)
+**Lessons** (42 lessons in 12 units)
 - One unit per piece: meet it, practice it, "where can it go?" tap quizzes, a review mixing earlier pieces, and a boss battle
-- Then a *Stay safe* unit (Chomp Zone thinking) and a *Checkmate* unit ending in a real mini game
+- Then *Stay safe* (Chomp Zone thinking) and *Checkmate*, ending in a real mini game
+- *Special moves*: castling (and why you can't castle through check), choosing a promotion piece, en passant
+- *Openings* on the full board: grab the middle, wake up the pieces, keep the queen home, castle early, the Italian Game, the four-move checkmate trick and how to stop it, and an opening challenge against the bot
+- *Tricks*: knight, pawn and queen forks, the skewer, checkmate in two
+- *Endgames*: checkmate with king and queen, and with two rooks, coached by an endgame hint
 - Everything is spoken; mistakes wobble and rewind instead of failing
 - Adaptive help: two misses in a row bring an automatic hint; a boss lost twice plays easier; a kid who aces two lessons in a row gets shorter warm-ups
 - Jump ahead: the boss at the end of the current unit can be tried early to skip the unit
@@ -37,7 +41,9 @@ public/           manifest, service worker, icons for the hosted app
 tools/build.js    builds dist/ (GitHub Pages) and artifact/index.html (single file)
 tests/
   engine.test.js      perft move counts and bot sanity games
-  lessons.check.js    every lesson step is solvable, has right/wrong answers, every chomp-all boss can be won
+  lessons.check.js    every lesson step is solvable, has right/wrong answers, every chomp-all boss can be won,
+                      opening lines are legal and never allow a checkmate, tactics have one clearly best move,
+                      mate-in-two puzzles have no mate in one, endgames are won by following the hints
   e2e/                a robot that plays every lesson on the built page (Python Playwright + Chrome)
 ```
 
@@ -46,7 +52,7 @@ tests/
 ```
 npm test          # rules engine + lesson checks (Node only, no install needed)
 npm run build     # writes dist/ and artifact/index.html
-npm run e2e       # plays all 28 lessons in Chrome (needs: pip install playwright)
+npm run e2e       # plays all 42 lessons in Chrome (needs: pip install playwright)
 ```
 
 ### Writing a lesson
@@ -61,7 +67,7 @@ Each step in `src/lessons.js` is a small board drawn as text, top row first:
 | `*` / `F` | star / flag to collect |
 | `.` | empty |
 
-Step types: `intro`, `collect`, `chomp`, `quiz`, `pick`, `check`, `mate`, `escape`, `safe`, `safecap`, `battle` (see the top of `lessons.js`). `{n}` in a voice line becomes the piece's name for the kid's team. Run `npm test` after editing: the checker rejects steps that can't be solved or have no wrong answer.
+Step types: `intro`, `collect`, `chomp`, `quiz`, `pick`, `check`, `mate`, `escape`, `safe`, `safecap`, `battle`, plus for the full board `line` (an opening sequence of kid moves and scripted monster replies, written like `e2e4`), `best` (find the clearly best move, such as a fork) and `mate2` (checkmate in two). Full-board steps use `fen` or `start: true` instead of `map`. See the top of `lessons.js`. `{n}` in a voice line becomes the piece's name for the kid's team. Run `npm test` after editing: the checker rejects steps that can't be solved or have no wrong answer.
 
 ## Hosting
 
@@ -72,6 +78,6 @@ Pushing to `main` runs the tests and deploys `dist/` to GitHub Pages. Turn Pages
 - Recorded voice lines instead of the device's text-to-speech
 - Child profiles, so siblings keep separate progress
 - Training wheels that fade in real games (Chomp Zone and hints turn off as skill grows)
-- Lessons for castling, en passant and choosing a promotion piece; simple tactics such as forks
+- More openings (Queen's Gambit, London), pins and discovered attacks, king-and-pawn endgames
 - Endless generated practice puzzles
 - Native iOS port (SwiftUI + SpriteKit) once the web version settles

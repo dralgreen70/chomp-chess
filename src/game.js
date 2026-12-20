@@ -310,7 +310,7 @@ async function tap(sq) {
     const ms = selMoves.filter(m => m.to === sq);
     if (ms.length) {
       let m = ms[0];
-      if (ms.length > 1) { const pr = mode === 'lesson' ? 'q' : await promoPick(G.board[sel].c); m = ms.find(x => x.promo === pr); }
+      if (ms.length > 1) { const pr = mode === 'lesson' && L.st.type !== 'line' ? 'q' : await promoPick(G.board[sel].c); m = ms.find(x => x.promo === pr); }
       return doMove(m);
     }
     if (p && p.c === G.turn && sq !== sel) return select(sq);

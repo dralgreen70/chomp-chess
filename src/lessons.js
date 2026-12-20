@@ -190,5 +190,140 @@ const UNITS = [
       ] },
     ],
   },
+  {
+    id: 'special', piece: 'special', title: 'Special moves', color: '#9fd8ff',
+    lessons: [
+      { id: 'special-castle', title: 'Castle!', steps: [
+        { type: 'line', piece: 'k', fen: 'r3k2r/pppq1ppp/2npbn2/2b1p3/2B1P3/2NPBN2/PPPQ1PPP/R3K2R w KQkq - 0 1',
+          line: [{ ok: ['e1g1', 'e1c1'], no: 'That is a fine move, but try the special one! Tap your king, then the glowing spot two steps toward a rook.' }],
+          say: 'Castling is a special king move! The king jumps two steps toward a rook, and the rook hops over it. It tucks your king safely into a corner. Tap your king and castle!' },
+        { type: 'line', piece: 'k', fen: 'r3k2r/ppp2ppp/b7/8/8/8/PPP2PPP/R3K2R w KQkq - 0 1',
+          line: [{ ok: ['e1c1'], no: 'Let us castle! The king cannot cross a square the monsters attack, so castle the other way.' }],
+          say: 'Careful! The laser bishop is guarding one side, and a king can never castle across the Chomp Zone. Castle the other way!' },
+      ] },
+      { id: 'special-promo', title: 'Pick your power', steps: [
+        { type: 'line', piece: 'p', fen: '6k1/4P3/8/8/8/8/8/K7 w - - 0 1',
+          line: [{ ok: ['e7e8q'], no: 'Let us pick the queen this time. She is the strongest!' }],
+          say: 'Your pawn made it to the end! When a pawn reaches the last row, you pick what it turns into. Pick the queen, the strongest piece!' },
+        { type: 'line', piece: 'p', fen: '8/2q1P1k1/8/8/8/8/8/4K3 w - - 0 1',
+          line: [
+            { ok: ['e7e8n'], no: 'A queen is strong, but look closer! A jumping knight on that square would attack the king AND the queen.' },
+            { bot: '*' },
+            { ok: ['e8c7'], say: 'The king had to run away. Now chomp the queen!' },
+          ],
+          say: 'Tricky one! Sometimes a knight is the best pick. Turn your pawn into a knight that attacks the king and the queen at the same time!' },
+      ] },
+      { id: 'special-ep', title: 'En passant', steps: [
+        { type: 'line', piece: 'p', fen: 'k7/3p4/8/4P3/8/8/8/K7 b - - 0 1',
+          line: [{ bot: 'd7d5' }, { ok: ['e5d6'], say: 'Whoa! It zoomed two steps, right past your pawn. Chomp it as if it moved one step! Tap your pawn, then the glowing spot behind the monster.', no: 'Look for the sneaky diagonal chomp behind the monster pawn!' }],
+          say: 'Watch the monster pawn. Here comes a very special pawn chomp, called en passant!' },
+        { type: 'line', piece: 'p', fen: 'k7/2p5/8/3P4/8/8/8/K7 b - - 0 1',
+          line: [{ bot: 'c7c5' }, { ok: ['d5c6'], say: 'It zoomed past again! Chomp it en passant. You only get one chance, right now!', no: 'Chomp the pawn that zoomed past, diagonally behind it!' }],
+          say: 'Watch closely. En passant only works right after the monster pawn zooms two steps.' },
+      ] },
+    ],
+  },
+  {
+    id: 'opening', piece: 'book', title: 'Openings', color: '#ffcf5c',
+    lessons: [
+      { id: 'open-center', title: 'Grab the middle', steps: [
+        { type: 'line', piece: 'p', start: true, line: [{ ok: ['e2e4', 'd2d4'], no: 'Push one of the two middle pawns, the ones in front of the king and queen, two steps!' }],
+          say: 'Now we play the real big board! The first moves of a game are called the opening. Rule one: grab the middle! Push a middle pawn two steps.' },
+        { type: 'line', piece: 'n', start: true,
+          line: [{ ok: ['e2e4'], no: 'Push the pawn in front of your king two steps!' }, { bot: 'e7e5' },
+                 { ok: ['g1f3'], say: 'The monsters grabbed the middle too! Jump a knight out so it attacks their pawn.', no: 'Try the knight on the king side. It can jump right next to the monster pawn and attack it!' }],
+          say: 'Push the pawn in front of your king two steps.' },
+        { type: 'line', piece: 'p', start: true,
+          line: [{ ok: ['d2d4'], no: 'This time, push the pawn in front of your queen two steps!' }, { bot: 'd7d5' },
+                 { ok: ['c2c4', 'g1f3', 'b1c3', 'c1f4'], say: 'Now bring out a knight, a bishop, or push the pawn next to the middle.', no: 'Wake up a knight or bishop, or push the little pawn next to your queen pawn.' }],
+          say: 'Now push the pawn in front of your queen two steps.' },
+      ] },
+      { id: 'open-develop', title: 'Wake up!', steps: [
+        { type: 'line', piece: 'b', fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
+          line: [{ ok: ['f1c4', 'f1b5'], no: 'Slide your king-side bishop out to a spot where it looks at the middle!' }, { bot: 'g8f6' },
+                 { ok: ['b1c3', 'e1g1', 'd2d3'], say: 'Now wake up another piece, or castle!', no: 'Wake up your other knight, or tuck your king into the castle.' }],
+          say: 'Rule two: wake up your knights and bishops! Every piece wants to join the game. Bring out a bishop.' },
+        { type: 'line', piece: 'q', fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+          line: [{ ok: ['g1f3', 'b1c3', 'f1c4', 'f1b5', 'd2d4', 'd2d3', 'f1e2'], no: 'The queen is super strong, so monsters love to chase her! Early in the game, keep her home and wake up a knight or bishop.' }],
+          say: 'Rule three: keep the queen home at the start. Wake up a knight or bishop instead!' },
+      ] },
+      { id: 'open-castle', title: 'Castle early', steps: [
+        { type: 'line', piece: 'k', fen: 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4',
+          line: [{ ok: ['e1g1'], no: 'Your knight and bishop are out of the way. Castle your king to safety!' }],
+          say: 'Rule four: castle early! Once the pieces between your king and rook are gone, castle.' },
+        { type: 'line', piece: 'k', fen: 'rn1qkb1r/ppp1pppp/5n2/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R w KQkq - 2 4',
+          line: [{ ok: ['f1d3', 'f1e2'], no: 'Your bishop is in the way of castling. Move it out first!' }, { bot: 'e7e6' },
+                 { ok: ['e1g1'], say: 'The road is clear. Castle!' }],
+          say: 'Can you castle yet? Not with a bishop in the way! Move the bishop out first.' },
+      ] },
+      { id: 'open-italian', title: 'Italian Game', steps: [
+        { type: 'line', piece: 'b', start: true,
+          line: [
+            { ok: ['e2e4'] }, { bot: 'e7e5' },
+            { ok: ['g1f3'], say: 'Knight out, attacking their pawn!' }, { bot: 'b8c6' },
+            { ok: ['f1c4'], say: 'Now the bishop! Aim it at the weak spot next to their king.' }, { bot: 'f8c5' },
+            { ok: ['e1g1', 'c2c3', 'd2d3', 'b1c3'], say: 'Great! Now castle, or wake up another piece.' },
+          ],
+          say: 'Let us learn a famous opening called the Italian Game! Start by pushing the king pawn two steps.' },
+      ] },
+      { id: 'open-trap', title: 'Sneaky checkmate', steps: [
+        { type: 'line', piece: 'q', start: true,
+          line: [
+            { ok: ['e2e4'] }, { bot: 'e7e5' },
+            { ok: ['f1c4'], say: 'Bishop out, aiming at the weak square next to their king!' }, { bot: 'b8c6' },
+            { ok: ['d1h5'], say: 'Now bring the queen out to team up with the bishop. Usually we keep her home, but this is a trick!' }, { bot: 'g8f6' },
+            { ok: ['h5f7'], say: 'The monster forgot to guard! Chomp that pawn next to the king. Checkmate!' },
+          ],
+          say: 'This is a sneaky four-move checkmate trick. Learn it, so it never happens to you! Start with the king pawn.' },
+        { type: 'line', piece: 'n', fen: 'r1b1k1nr/pppp1ppp/2n5/2b1p3/2B1P2q/2N5/PPPP1PPP/R1BQK1NR w KQkq - 6 4',
+          line: [{ ok: ['d1e2', 'd1f3', 'g1h3'], no: 'Careful! That does not guard the pawn next to your king, and the monsters could checkmate. Guard that pawn with your queen or a knight!' }],
+          say: 'Now the monsters are trying the trick on you! Their queen and bishop aim at the pawn next to your king. Guard it!' },
+      ] },
+      { id: 'open-boss', title: 'Opening challenge', boss: true, steps: [
+        { type: 'battle', goal: 'opening', level: 1, chomp: true, start: true,
+          say: 'Boss battle! Play a real opening. Grab the middle, wake up three knights or bishops, and castle, without losing pieces!' },
+      ] },
+    ],
+  },
+  {
+    id: 'tactics', piece: 'bolt', title: 'Tricks', color: '#ff9fb3',
+    lessons: [
+      { id: 'tac-fork', title: 'Fork!', steps: [
+        { type: 'best', plies: 2, map: ['r...k...', '........', '........', '...N....', '........', '........', '........', '.......K'],
+          say: 'A fork attacks two things at once! Find a jump that attacks the king and the rook together.', then: 'The king has to run. Now chomp the rook!' },
+        { type: 'best', plies: 2, map: ['..q...k.', '........', '........', '...N....', '........', '........', '........', 'K.......'],
+          say: 'Find the knight fork! Attack the king and the queen at the same time.', then: 'Now chomp the queen!' },
+        { type: 'best', plies: 2, map: ['......k.', '........', '..n.n...', '........', '...P....', '........', '........', '.......K'],
+          say: 'Even a little pawn can fork! Find the pawn step that attacks two monsters.', then: 'They saved one. Chomp the other!' },
+      ] },
+      { id: 'tac-double', title: 'Double attack', steps: [
+        { type: 'best', plies: 2, map: ['r.....k.', '......pp', '........', '........', '........', '........', '.....PPP', '...Q..K.'],
+          say: 'The queen can fork too! Check the king and attack the rook at the same time.', then: 'Now chomp the rook!' },
+        { type: 'best', plies: 2, map: ['....r...', '........', '........', '....k...', '........', '........', '.....PPP', 'R.....K.'],
+          say: 'Check the king with your rook, in a line with the monster rook hiding behind it! This trick is called a skewer.', then: 'The king moved out of the way. Chomp the rook behind it!' },
+      ] },
+      { id: 'tac-mate2', title: 'Checkmate in two', steps: [
+        { type: 'mate2', map: ['.......k', '........', '........', '........', '........', '..K.....', '.R......', 'R.......'],
+          say: 'Checkmate in two moves! Use your two rooks like a ladder. First, block the king in.' },
+        { type: 'mate2', map: ['.......k', '........', '.....K..', '........', '........', '........', '........', 'R.......'],
+          say: 'Checkmate in two! Your king has to help this time. Step it closer first, then the rook finishes.' },
+        { type: 'mate2', map: ['k.......', '........', '..K.....', '........', '........', '........', '........', '.......Q'],
+          say: 'Queen and king team up! Checkmate in two moves.' },
+      ] },
+    ],
+  },
+  {
+    id: 'endgame', piece: 'goal', title: 'Endgames', color: '#c6e48b',
+    lessons: [
+      { id: 'end-queen', title: 'Queen checkmate', boss: true, steps: [
+        { type: 'battle', goal: 'mate', level: 4, map: ['.....', '..k..', '.....', '.Q...', 'K....'], piece: 'q',
+          say: 'Endgame! Only kings and your queen are left. Squeeze the monster king into a corner and checkmate it. Be careful not to leave it with no moves and no check, that is a tie!' },
+      ] },
+      { id: 'end-rooks', title: 'Rook roller', boss: true, steps: [
+        { type: 'battle', goal: 'mate', level: 4, map: ['......', '..k...', '......', '......', 'R.....', '.R..K.'], piece: 'r',
+          say: 'Two rooks can roll the king to the edge, one row at a time, like a ladder. Checkmate the monster king!' },
+      ] },
+    ],
+  }
 ];
 if (typeof module !== 'undefined') module.exports = UNITS;

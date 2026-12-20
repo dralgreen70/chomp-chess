@@ -315,6 +315,6 @@ const Engine = (() => {
     return n;
   }
 
-  return { newGame, setup, fromFEN, legal, make, unmake, status, inCheck, attacked, kingSq, botMove, hint, perft, opp, VAL };
+  return { newGame, setup, fromFEN, scoreMoves: (g, depth) => rootScores(g, depth, 0), legal, make, unmake, status, inCheck, attacked, kingSq, botMove, hint, perft, opp, VAL };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

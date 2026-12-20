@@ -24,6 +24,10 @@ const UICON = {
   review: `<svg viewBox="0 0 100 100" stroke="${K}" stroke-width="4" stroke-linejoin="round"><circle cx="50" cy="50" r="38" fill="#9be38a"/><path d="M30 52a20 20 0 0 1 34-16" fill="none" stroke-width="7" stroke-linecap="round"/><path d="M66 24v14H52" fill="none" stroke-width="7" stroke-linecap="round"/><path d="M70 48a20 20 0 0 1-34 16" fill="none" stroke-width="7" stroke-linecap="round"/><path d="M34 76V62h14" fill="none" stroke-width="7" stroke-linecap="round"/></svg>`,
   dumbbell: `<svg viewBox="0 0 50 50" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"><rect x="4" y="16" width="8" height="18" rx="3" fill="#ff5a4e"/><rect x="38" y="16" width="8" height="18" rx="3" fill="#ff5a4e"/><rect x="11" y="12" width="7" height="26" rx="3" fill="#ffd23f"/><rect x="32" y="12" width="7" height="26" rx="3" fill="#ffd23f"/><rect x="18" y="22" width="14" height="6" fill="#9aa"/></svg>`,
   gear: `<svg viewBox="0 0 40 40" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"><path d="M17 4h6l1 5 4 2 4-3 4 4-3 4 2 4 5 1v6l-5 1-2 4 3 4-4 4-4-3-4 2-1 5h-6l-1-5-4-2-4 3-4-4 3-4-2-4-5-1v-6l5-1 2-4-3-4 4-4 4 3 4-2z" fill="#cfd6e4"/><circle cx="20" cy="20" r="6" fill="#fff"/></svg>`,
+  special: `<svg viewBox="0 0 100 100" stroke="${K}" stroke-width="4" stroke-linejoin="round"><path d="M22 84L64 42" stroke-width="10" stroke-linecap="round"/><path d="M22 84L64 42" stroke="#b07dff" stroke-width="5" stroke-linecap="round"/><path d="${star(70, 32, 22, 9)}" fill="#ffd23f"/><circle cx="30" cy="28" r="5" fill="#4cb8ff"/><circle cx="84" cy="70" r="4" fill="#ff5a4e"/></svg>`,
+  book: `<svg viewBox="0 0 100 100" stroke="${K}" stroke-width="4" stroke-linejoin="round"><path d="M10 24q20-10 40 4v58q-20-12-40-4z" fill="#fff"/><path d="M90 24q-20-10-40 4v58q20-12 40-4z" fill="#ffe9a8"/><path d="M20 38q12-4 22 2M20 52q12-4 22 2M58 40q10-6 22-2M58 54q10-6 22-2" fill="none" stroke-width="3"/></svg>`,
+  bolt: `<svg viewBox="0 0 100 100" stroke="${K}" stroke-width="4" stroke-linejoin="round"><path d="M58 6L18 56h26l-8 38 44-54H54z" fill="#ffd23f"/></svg>`,
+  goal: `<svg viewBox="0 0 100 100" stroke="${K}" stroke-width="4" stroke-linejoin="round"><path d="M26 92V8" fill="none"/><path d="M28 10h50l-12 16 12 16H28z" fill="#45c35e"/><path d="M36 18h8v8h-8zM52 18h8v8h-8zM44 26h8v8h-8z" fill="#fff" stroke="none"/><ellipse cx="26" cy="92" rx="16" ry="5" fill="rgba(0,0,0,.2)" stroke="none"/></svg>`,
   skip: `<svg viewBox="0 0 40 40" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"><circle cx="20" cy="20" r="17" fill="#45c35e"/><path d="M12 12l9 8-9 8zM21 12l9 8-9 8z" fill="#fff"/></svg>`,
 };
 const LOCK = `<svg viewBox="0 0 60 60" stroke="${K}" stroke-width="3.5" stroke-linejoin="round"><path d="M18 27v-7a12 12 0 0 1 24 0v7" fill="none"/><rect x="12" y="26" width="36" height="26" rx="6" fill="#9aa3b5"/><circle cx="30" cy="38" r="4" fill="${K}"/></svg>`;
@@ -126,6 +130,7 @@ function startLesson(i, jump) {
   show('game'); startStep();
 }
 function nameFor(st) { // the piece a voice line talks about
+  if (!st.map) return pieceName(themeOf('w'), st.piece || 'q');
   const ws = Quest.parse(st.map).pieces.filter(p => p[1] === 'w').map(p => p[0]);
   const t = ws.find(t => t !== 'k' && t !== 'p') || ws.find(t => t !== 'k') || ws[0] || L.u.piece;
   return pieceName(themeOf('w'), t);
@@ -140,8 +145,8 @@ function speakStep() {
 function startStep() {
   if (!L.logged && L.st) logStep(false); // the previous attempt at this step was abandoned
   const st = L.l.steps[L.idx]; L.st = st;
-  const P = Quest.parse(st.map);
-  G = Engine.setup(P.W, P.H, P.pieces);
+  const P = st.map ? Quest.parse(st.map) : { W: 8, H: 8, pieces: [], items: {} };
+  G = st.fen ? Engine.fromFEN(st.fen) : st.start ? Engine.newGame('full') : Engine.setup(P.W, P.H, P.pieces);
   const mons = Quest.monsters(G);
   Object.assign(L, { items: Object.assign({}, P.items), found: new Set(), moves: 0, wrong: 0, hints: 0, good: 0, sw: 0, helped: false, lock: false, punish: false, caps: 0, answers: null, qsq: -1, target: -1, threatId: null, logged: false, t0: Date.now(),
     need: st.type === 'chomp' ? (st.need || mons) : st.chomp ? mons : 0,
@@ -156,9 +161,84 @@ function startStep() {
   if (st.type === 'safe') { const t = whites.find(s => Engine.attacked(G, s, 'b')); L.threatId = G.board[t].id; }
   if (st.type === 'quiz') sel = L.qsq;
   if (st.type === 'intro') { sel = whites[0]; selMoves = Engine.legal(G, sel); }
+  Object.assign(L, { ply: 0, phase: 1, okSet: null, kidMoves: 0, castled: false });
+  if (st.type === 'best') L.okSet = bestSet(st.depth || 3);
+  if (st.type === 'mate2') L.okSet = new Set(Quest.mateIn(Engine, G, 2).map(m => Quest.moveStr(G, m)));
   render();
   speakStep();
+  if (st.type === 'line' && st.line[0].bot) playBotPly(1400);
   snap();
+}
+// ---- opening lines: kid plies {ok:[...], say, no} alternate with bot plies {bot:'e7e5' | '*'} ----
+function bestSet(depth) { // every move within a hair of the engine's best
+  const sc = Engine.scoreMoves(G, depth); if (!sc.length) return new Set();
+  return new Set(sc.filter(x => x.v >= sc[0].v - 60).map(x => Quest.moveStr(G, x.m)));
+}
+function blackBest() { const sc = Engine.scoreMoves(G, 2); return sc.length ? sc[0].m : null; }
+function playBotPly(delay) {
+  const p = L.st.line[L.ply], me = L; L.lock = true; renderLP();
+  setTimeout(() => {
+    if (L !== me) return;
+    const m = p.bot === '*' ? blackBest() : Quest.findMove(Engine, G, p.bot);
+    if (m) doMove(m); else { L.lock = false; L.ply++; }
+  }, delay || 700);
+}
+function lineAfter(m, mover) {
+  const st = L.st, p = st.line[L.ply];
+  if (mover.c === 'b') { // the monsters' scripted reply
+    L.ply++; L.lock = false; render();
+    if (L.ply >= st.line.length) return stepWin();
+    const nx = st.line[L.ply];
+    if (nx.say) say(nx.say.replace(/\{n\}/g, nameFor(st)));
+    return;
+  }
+  const str = Quest.moveStr(G, m);
+  if (!p.ok.includes(str)) return wrongUndo(p.no || 'Good try! There is a better move here.');
+  L.ply++; L.sw = 0;
+  const done = L.ply >= st.line.length, mate = Engine.status(G).result === 'mate';
+  if (done) return stepWin(mate);
+  say(p.yes || pick(['Yes!', 'Great move!', 'Nice!', 'Perfect!']));
+  render(); playBotPly(1300);
+}
+function bestAfter(m, mover) {
+  const st = L.st;
+  if (mover.c === 'b') { L.lock = false; L.okSet = bestSet(3); render(); say(st.then || 'Now finish it!'); return; }
+  if (!L.okSet.has(Quest.moveStr(G, m))) return wrongUndo(st.no || 'Not quite! Look for a move that attacks two things at once.');
+  if (L.phase === 1 && (st.plies || 1) > 1) {
+    L.phase = 2; L.sw = 0; L.lock = true; say(pick(['Yes!', 'Great move!', 'Nice!']));
+    const me = L; setTimeout(() => { if (L === me) { const r = blackBest(); if (r) doMove(r); else stepWin(); } }, 1300);
+    return;
+  }
+  stepWin();
+}
+function mate2After(m, mover) {
+  if (mover.c === 'b') { L.lock = false; L.phase = 2; render(); say('Now checkmate!'); return; }
+  if (L.phase === 1) {
+    if (!L.okSet.has(Quest.moveStr(G, m))) return wrongUndo(Engine.inCheck(G, 'b') ? 'Check, but the king escapes. Think two moves ahead!' : 'Not quite! Find a move that sets up the checkmate.');
+    L.lock = true; say(pick(['Yes! Now watch what they do.', 'Great move!']));
+    const me = L; setTimeout(() => { if (L === me) { const r = blackBest(); if (r) doMove(r); else stepWin(true); } }, 1300);
+    return;
+  }
+  return Engine.status(G).result === 'mate' ? stepWin(true) : wrongUndo('Not checkmate yet! Look again.');
+}
+// ---- opening challenge: center pawn, three pieces out, castle ----
+function openingState() {
+  const b = G.board, at = s => b[s];
+  const center = [27, 28, 35, 36].some(s => at(s) && at(s).c === 'w' && at(s).t === 'p');
+  let dev = 0; for (const s of [1, 2, 5, 6]) if (!(at(s) && at(s).c === 'w' && (at(s).t === 'n' || at(s).t === 'b'))) dev++;
+  const castled = L.castled || !!(at(6) && at(6).t === 'k' && at(6).c === 'w') || !!(at(2) && at(2).t === 'k' && at(2).c === 'w');
+  let mat = 0; for (const p of b) if (p && p.t !== 'k') mat += (p.c === 'w' ? 1 : -1) * Engine.VAL[p.t];
+  return { center, dev, castled, mat };
+}
+function openingHint() {
+  const ms = Engine.legal(G), safe = m => { Engine.make(G, m); const ok = !Engine.attacked(G, m.to, 'b'); Engine.unmake(G); return ok; };
+  const o = openingState();
+  const by = list => { for (const str of list) { const m = ms.find(x => Quest.moveStr(G, x) === str); if (m && safe(m)) return m; } return null; };
+  if (!o.center) { const m = by(['e2e4', 'd2d4']); if (m) return m; }
+  if (o.dev >= 2 && !o.castled) { const m = by(['e1g1', 'e1c1']); if (m) return m; }
+  if (o.dev < 4) { const m = by(['g1f3', 'b1c3', 'f1c4', 'f1e2', 'f1d3', 'c1f4', 'c1e3', 'c1d2', 'f1b5', 'c1g5']); if (m) return m; }
+  if (!o.castled) { const m = by(['e1g1', 'e1c1']); if (m) return m; }
+  return Engine.hint(G);
 }
 function missed() { // two misses in a row: help out automatically
   L.sw++;
@@ -198,6 +278,9 @@ function lessonAfter(m, mover, victim) {
   const st = L.st;
   if (L.punish) { L.punish = false; return wrongUndo('Uh oh! It got chomped back. Find the safe snack!', 2); }
   if (st.type === 'battle') return battleAfter(m, mover);
+  if (st.type === 'line') return lineAfter(m, mover);
+  if (st.type === 'best') return bestAfter(m, mover);
+  if (st.type === 'mate2') return mate2After(m, mover);
   if (victim) L.caps++;
   switch (st.type) {
     case 'intro':
@@ -246,8 +329,18 @@ function wrongUndo(msg, n = 1) {
 function battleAfter(m, mover) {
   const st = L.st;
   let w = null;
-  if (st.goal === 'mate') { const s2 = Engine.status(G); if (s2.over) w = s2.winner || 'draw'; }
+  if (st.goal === 'mate' || st.goal === 'opening') { const s2 = Engine.status(G); if (s2.over) w = s2.winner || 'draw'; }
   else w = Quest.battleWinner(Engine, G, st.goal, m);
+  if (st.goal === 'opening' && !w && mover.c === 'w') {
+    if (m.castle) L.castled = true;
+    L.kidMoves++;
+    const o = openingState();
+    if (o.center && o.dev >= 3 && o.castled && o.mat > -250) return stepWin();
+    if (o.mat <= -250) return battleLose("Oh no, the monsters chomped too much! Keep your pieces safe. Let's try again.");
+    if (L.kidMoves >= 14) return battleLose("Time's up! Remember: middle pawn, wake up your pieces, then castle. Try again!");
+    say(!o.center ? 'Grab the middle with a pawn!' : o.dev < 3 ? 'Wake up another knight or bishop!' : 'Now castle your king to safety!');
+    render(); return next();
+  }
   if (w === 'w') return stepWin(st.goal === 'mate');
   if (w) return battleLose(w === 'draw' ? "It's a tie! Let's try again." : st.goal === 'mate' ? "Oh no, checkmate! Let's try again. You can do it!" : "Oh no, a monster made it! Let's try again.");
   if (st.goal !== 'mate' && !Engine.legal(G).length) { // stuck side skips its turn
@@ -331,7 +424,19 @@ function renderLP() {
     case 'check': case 'mate': g = gi(svgPiece(themeOf('b'), 'k', 'b')) + gi(UICON.crown); break;
     case 'escape': case 'safe': g = gi(st.type === 'escape' ? svgPiece(themeOf('w'), 'k', 'w') : kidPiece()) + gi(UICON.shield); break;
     case 'safecap': g = gi(kidPiece()) + gi(UICON.shield) + gi(monster()); break;
+    case 'line': {
+      const left = st.line.slice(L.ply).filter(p => !p.bot).length;
+      g = gi(UICON.book) + gi(svgPiece(themeOf('w'), 'p', 'w'), left); break;
+    }
+    case 'best': g = gi(UICON.bolt) + gi('', L.phase === 2 ? '2' : '1'); break;
+    case 'mate2': g = gi(svgPiece(themeOf('b'), 'k', 'b')) + gi(UICON.crown, L.phase === 2 ? 1 : 2); break;
     case 'battle':
+      if (st.goal === 'opening') {
+        const o = openingState(), tick = on => `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="${on ? '#45c35e' : 'rgba(0,0,0,.12)'}"/>${on ? '<path d="M12 21l6 6 11-13" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' : ''}</svg>`;
+        g = gi(svgPiece(themeOf('w'), 'p', 'w')) + gi(tick(o.center)) + gi(svgPiece(themeOf('w'), 'n', 'w'), `${Math.min(o.dev, 3)}/3`) + gi(svgPiece(themeOf('w'), 'k', 'w')) + gi(tick(o.castled));
+        if (thinking) g += '<div class="think" style="display:flex"><i></i><i></i><i></i></div>';
+        break;
+      }
       g = gi(svgPiece(themeOf('w'), 'k', 'w')) + gi('', 'vs') + gi(st.goal === 'mate' ? svgPiece(themeOf('b'), 'k', 'b') : monster(), st.goal === 'chompAll' ? Quest.monsters(G) : null);
       if (thinking) g += '<div class="think" style="display:flex"><i></i><i></i><i></i></div>';
       break;
@@ -339,7 +444,7 @@ function renderLP() {
   $('lp-goal').innerHTML = g;
   $('lp-stuck').style.display = st.type === 'quiz' ? '' : 'none';
   $('lp-go').style.display = st.type === 'intro' ? '' : 'none';
-  $('lp-hint').disabled = L.lock || (st.type === 'battle' && isBot(G.turn));
+  $('lp-hint').disabled = L.lock || G.turn !== 'w';
 }
 $('lp-say').addEventListener('click', () => { ac(); speakStep(); });
 $('lp-redo').addEventListener('click', () => { if (!L || busy) return; SFX.undo(); startStep(); });
@@ -354,6 +459,7 @@ function showHint(auto) {
   if (!L || L.lock || busy) return;
   const st = L.st;
   if (st.type === 'battle' && isBot(G.turn)) return;
+  if (G.turn !== 'w') return;
   L.hints++; SFX.sparkle();
   const lead = auto ? 'Let me help! ' : '';
   if (st.type === 'quiz') {
@@ -365,11 +471,16 @@ function showHint(auto) {
   if (st.type === 'pick') { hintMv = { from: [...L.answers][0], to: L.target }; renderMarks(); say(lead + 'Look at this one!'); return; }
   if (st.type === 'intro') { select(G.board.findIndex(p => p && p.c === 'w')); say('Tap a glowing spot!'); return; }
   let m = null;
-  if (st.type === 'collect' || st.type === 'chomp') { const sol = Quest.solve(Engine, G, Object.keys(L.items).map(Number), Math.max(0, L.need - L.caps), 8); m = sol && sol[0]; }
+  if (st.type === 'line') { const p = st.line[L.ply]; m = p && !p.bot ? Quest.findMove(Engine, G, p.ok[0]) : null; }
+  else if (st.type === 'best') { const sc = Engine.scoreMoves(G, st.depth || 3); m = sc.length ? sc[0].m : null; }
+  else if (st.type === 'mate2') { const ms = Quest.mateIn(Engine, G, L.phase === 2 ? 1 : 2); m = ms[0] || null; }
+  else if (st.type === 'battle' && st.goal === 'opening') m = openingHint();
+  else if (st.type === 'battle' && st.goal === 'mate') m = Quest.mateIn(Engine, G, 1)[0] || (G.board.filter(Boolean).length <= 5 && Quest.mateIn(Engine, G, 2)[0]) || Quest.squeezeHint(Engine, G);
+  else if (st.type === 'collect' || st.type === 'chomp') { const sol = Quest.solve(Engine, G, Object.keys(L.items).map(Number), Math.max(0, L.need - L.caps), 8); m = sol && sol[0]; }
   else if (st.type === 'battle') m = (st.goal === 'chompAll' && Quest.winningMove(Engine, G, st.goal, 9)) || Engine.hint(G);
   else m = Engine.legal(G).find(x => goodFor(st, x));
   if (!m) { say("Hmm. Let's start over!"); return; }
-  hintMv = m; sel = m.from; selMoves = Engine.legal(G, m.from); render(); say(lead + 'Try this one!');
+  hintMv = m; sel = m.from; selMoves = Engine.legal(G, m.from); $('lp-hint').dataset.promo = m.promo || ''; render(); say(lead + 'Try this one!');
 }
 function goodFor(st, m) {
   const mover = G.board[m.from]; Engine.make(G, m); let ok = false;
@@ -393,7 +504,7 @@ $('gate-btn').addEventListener('pointerdown', gateDown);
 for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('gate-btn').addEventListener(ev, gateUp);
 $('gate-x').addEventListener('click', () => { gateUp(); $('ov-gate').classList.remove('on'); });
 
-const TYPE_WORD = { intro: 'Meet the piece', collect: 'Collect stars', chomp: 'Chomp monsters', quiz: 'Where can it go?', pick: 'Which piece can chomp?', check: 'Give check', mate: 'Checkmate in one', escape: 'Escape check', safe: 'Run to safety', safecap: 'Safe capture', battle: 'Boss battle' };
+const TYPE_WORD = { intro: 'Meet the piece', collect: 'Collect stars', chomp: 'Chomp monsters', quiz: 'Where can it go?', pick: 'Which piece can chomp?', check: 'Give check', mate: 'Checkmate in one', escape: 'Escape check', safe: 'Run to safety', safecap: 'Safe capture', battle: 'Boss battle', line: 'Opening moves', best: 'Find the best move', mate2: 'Checkmate in two' };
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mins = ms => ms < 60000 ? Math.round(ms / 1000) + ' s' : Math.round(ms / 60000) + ' min';
 const day = t => { if (!t) return '–'; const d = new Date(t); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };

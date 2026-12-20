@@ -1,7 +1,7 @@
 const E = require('../../src/engine.js'), Q = require('../../src/quest.js'), U = require('../../src/lessons.js');
 const out = [];
 for (const u of U) for (const l of u.lessons) out.push({ id: l.id, steps: l.steps.map(st => {
-  const P = Q.parse(st.map), g = E.setup(P.W, P.H, P.pieces);
+  const P = st.map ? Q.parse(st.map) : { W: 8, H: 8, pieces: [], items: {} }, g = st.fen ? E.fromFEN(st.fen) : st.start ? E.newGame('full') : E.setup(P.W, P.H, P.pieces);
   const whites = g.board.map((p, s) => p && p.c === 'w' ? s : -1).filter(s => s >= 0);
   const good = test => { for (const m of E.legal(g)) { const mv = g.board[m.from]; E.make(g, m); const ok = test(m, mv); E.unmake(g); if (ok) return [m.from, m.to]; } };
   switch (st.type) {
@@ -14,7 +14,7 @@ for (const u of U) for (const l of u.lessons) out.push({ id: l.id, steps: l.step
     case 'escape': return { t: 'moves', moves: [good(() => true)] };
     case 'safe': { const th = whites.find(s => E.attacked(g, s, 'b')); return { t: 'moves', moves: [good(m => m.from === th && !E.attacked(g, m.to, 'b'))] }; }
     case 'safecap': return { t: 'moves', moves: [good(m => m.captured && !E.attacked(g, m.to, 'b'))] };
-    case 'battle': return { t: 'battle' };
+    case 'battle': case 'line': case 'best': case 'mate2': return { t: 'battle' };
   }
 }) });
 require('fs').writeFileSync(__dirname + '/solutions.json', JSON.stringify(out));

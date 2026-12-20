@@ -6,9 +6,9 @@ const fail = (id, msg) => { bad++; console.log('  FAIL', id, msg); };
 for (const u of UNITS) for (const L of u.lessons) {
   L.steps.forEach((st, i) => {
     const id = `${L.id}#${i + 1} ${st.type}`;
-    const P = Q.parse(st.map);
-    if (P.W !== P.H || st.map.some(r => r.length !== P.W)) return fail(id, 'map not square');
-    const g = E.setup(P.W, P.H, P.pieces);
+    const P = st.map ? Q.parse(st.map) : { W: 8, H: 8, pieces: [], items: {} };
+    if (st.map && (P.W !== P.H || st.map.some(r => r.length !== P.W))) return fail(id, 'map not square');
+    const g = st.fen ? E.fromFEN(st.fen) : st.start ? E.newGame('full') : E.setup(P.W, P.H, P.pieces);
     const whites = g.board.map((p, s) => p && p.c === 'w' ? s : -1).filter(s => s >= 0);
     let info = '';
     switch (st.type) {
@@ -51,10 +51,61 @@ for (const u of UNITS) for (const L of u.lessons) {
         if (!ok || !unsafe) fail(id, `safe ${ok} unsafe ${unsafe}`); info = `safe ${ok}, trap ${unsafe}`; break;
       }
       case 'battle': {
+        if (st.goal === 'mate' && st.map) {
+          let res = 'unfinished', ply = 0;
+          for (; ply < 120; ply++) {
+            const s2 = E.status(g); if (s2.over) { res = s2.result + (s2.winner ? ' ' + s2.winner : ''); break; }
+            const mv = g.turn === 'w' ? (Q.mateIn(E, g, 1)[0] || (g.board.filter(Boolean).length <= 5 && Q.mateIn(E, g, 2)[0]) || Q.squeezeHint(E, g)) : E.botMove(g, st.level);
+            E.make(g, mv);
+          }
+          info = `hint-following kid: ${res} after ${ply} plies`;
+          if (res !== 'mate w') fail(id, 'following hints does not win');
+          break;
+        }
         if (st.goal !== 'chompAll') { info = 'real game vs level ' + st.level; break; }
         const t0 = Date.now(), m = Q.winningMove(E, g, st.goal, 13);
         if (!m) fail(id, 'no forced win in 13 plies'); else info = `forced win found in ${Date.now() - t0} ms`;
         break;
+      }
+      case 'line': {
+        let kid = 0;
+        for (const ply of st.line) {
+          if (ply.bot) {
+            const m = ply.bot === '*' ? (E.scoreMoves(g, 2)[0] || {}).m : Q.findMove(E, g, ply.bot);
+            if (!m) { fail(id, 'bot move not legal: ' + ply.bot); break; }
+            E.make(g, m); continue;
+          }
+          kid++;
+          for (const ok of ply.ok) {
+            const m = Q.findMove(E, g, ok);
+            if (!m) { fail(id, 'kid move not legal: ' + ok); continue; }
+            E.make(g, m);
+            if (Q.mateIn(E, g, 1).length) fail(id, `after ${ok} the monsters have a checkmate`);
+            E.unmake(g);
+          }
+          const m0 = Q.findMove(E, g, ply.ok[0]); if (!m0) break;
+          E.make(g, m0);
+        }
+        info = `${kid} kid move${kid > 1 ? 's' : ''}` + (E.status(g).result === 'mate' ? ', ends in checkmate' : '');
+        break;
+      }
+      case 'best': {
+        const sc = E.scoreMoves(g, st.depth || 3), best = sc[0].v;
+        const ok = sc.filter(x => x.v >= best - 60), rest = sc.filter(x => x.v < best - 60);
+        const gap = rest.length ? best - rest[0].v : 999;
+        if (gap < 150) fail(id, `best move not clearly best (gap ${gap.toFixed(0)})`);
+        info = `best ${ok.map(x => Q.moveStr(g, x.m)).join('/')} gap ${gap.toFixed(0)}`;
+        if ((st.plies || 1) > 1) {
+          E.make(g, ok[0].m); const r = E.scoreMoves(g, 2)[0]; if (r) E.make(g, r.m);
+          const sc2 = E.scoreMoves(g, 3); if (!sc2.length) fail(id, 'no follow-up');
+          else { const m2 = sc2[0].m; info += ` → ${Q.moveStr(g, r.m)} → ${Q.moveStr(g, m2)}${m2.captured ? ' x' + m2.captured.t : ''}`; if (!m2.captured) fail(id, 'follow-up is not a capture'); }
+        }
+        break;
+      }
+      case 'mate2': {
+        if (Q.mateIn(E, g, 1).length) fail(id, 'already a mate in one');
+        const ms = Q.mateIn(E, g, 2); if (!ms.length) fail(id, 'no mate in two');
+        info = 'keys ' + ms.map(m => Q.moveStr(g, m)).join(' '); break;
       }
       default: fail(id, 'unknown type');
     }
