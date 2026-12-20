@@ -1,0 +1,16 @@
+{
+  "name": "Chomp Chess",
+  "short_name": "Chomp Chess",
+  "description": "Kid-friendly chess: toy army vs silly monsters, with lessons for every piece.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#4cb8ff",
+  "theme_color": "#4cb8ff",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

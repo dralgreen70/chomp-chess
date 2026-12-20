@@ -1,0 +1,58 @@
+# Checks the grown-up gate, stats page, practice sessions, jump-ahead and automatic help.
+import asyncio, os
+from playwright.async_api import async_playwright
+HERE = os.path.dirname(os.path.abspath(__file__))
+PAGE = 'file://' + os.path.join(HERE, '..', '..', 'artifact', 'index.html')
+CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME)
+        pg = await b.new_page(viewport={'width': 1180, 'height': 820}, has_touch=True)
+        errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        ok = lambda c, msg: print(('PASS ' if c else 'FAIL ') + msg)
+        async def sqc(s): return await pg.eval_on_selector(f'.sq[data-s="{s}"]', 'e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}')
+        async def tap(s): await pg.mouse.click(*(await sqc(s)))
+        async def node(i): await pg.evaluate(f"document.querySelector('.node[data-i=\"{i}\"]').click()"); await pg.wait_for_timeout(500)
+        await pg.goto(PAGE)
+        await pg.evaluate("localStorage.removeItem('chompchess.learn.v1')"); await pg.reload()
+        await pg.click('#go-learn'); await pg.wait_for_timeout(400)
+        ok(await pg.evaluate("document.getElementById('l-prac').disabled"), 'practice is off before any lesson')
+        ok(await pg.evaluate("!!document.querySelector('.node.jump[data-i=\"3\"]')"), 'pawn boss offers jump-ahead')
+        ok(await pg.evaluate("!document.querySelector('.node.jump[data-i=\"7\"]')"), 'later bosses do not')
+        # jump ahead into the pawn boss
+        await node(3)
+        ok(await pg.evaluate("document.getElementById('game').classList.contains('lesson') && document.querySelectorAll('.pc').length === 10"), 'jump starts the pawn race')
+        await pg.click('#b-home'); await pg.wait_for_timeout(400)
+        # lesson 2 (pawn chomp) via unlock: wrong quiz taps -> automatic help
+        await pg.evaluate("(()=>{const d=JSON.parse(localStorage.getItem('chompchess.learn.v1'));d.done={'pawn-1':3};localStorage.setItem('chompchess.learn.v1',JSON.stringify(d))})()")
+        await pg.reload(); await pg.click('#go-learn'); await pg.wait_for_timeout(300)
+        await node(1)
+        # step 1 chomp (pawn b2=5 takes c3=10 on 4x4)
+        await tap(5); await tap(10); await pg.wait_for_timeout(300); await pg.mouse.click(*(await sqc(0))); await pg.wait_for_timeout(2600)
+        await tap(5); await tap(10); await pg.wait_for_timeout(300); await pg.mouse.click(*(await sqc(0))); await pg.wait_for_timeout(2600)
+        # step 3 quiz: pawn c2 (sq 6); wrong taps on 0 and 3
+        await tap(0); await pg.wait_for_timeout(250); await tap(3); await pg.wait_for_timeout(1400)
+        ok(await pg.evaluate("document.querySelectorAll('.sq.hint').length > 0"), 'two wrong quiz taps bring an automatic hint')
+        # gate: a short tap does not open; a 2-second hold does
+        await pg.click('#b-home'); await pg.wait_for_timeout(300)
+        await pg.click('#l-grown'); await pg.wait_for_timeout(200)
+        await pg.click('#gate-btn'); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate("document.getElementById('grown').style.display !== 'block'"), 'quick tap keeps the grown-up page closed')
+        bx = await pg.eval_on_selector('#gate-btn', 'e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}')
+        await pg.mouse.move(*bx); await pg.mouse.down(); await pg.wait_for_timeout(2300); await pg.mouse.up(); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate("document.getElementById('grown').style.display === 'block'"), 'holding 2 seconds opens the grown-up page')
+        weak = await pg.evaluate("[...document.querySelectorAll('#gbody .glist')][0].innerText")
+        ok('Where can it go?' in weak, 'needs-practice list shows the missed quiz')
+        await pg.screenshot(path=os.path.join(HERE, 'grown.png'), full_page=True)
+        rows = await pg.evaluate("document.querySelectorAll('#gbody table')[0].rows.length")
+        ok(rows == 29, f'lesson table has every lesson ({rows - 1})')
+        # practice
+        await pg.click('#g-back'); await pg.wait_for_timeout(300)
+        ok(not await pg.evaluate("document.getElementById('l-prac').disabled"), 'practice turns on after a finished lesson')
+        await pg.click('#l-prac'); await pg.wait_for_timeout(600)
+        segs = await pg.evaluate("document.querySelectorAll('#lp-prog i').length")
+        ok(segs >= 1 and await pg.evaluate("document.getElementById('game').classList.contains('lesson')"), f'practice session starts ({segs} steps)')
+        await pg.screenshot(path=os.path.join(HERE, 'practice.png'))
+        print('ERRORS', errs)
+        await b.close()
+asyncio.run(main())

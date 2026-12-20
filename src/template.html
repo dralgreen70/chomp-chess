@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#4cb8ff">
+<!--@@PWA@@-->
+<title>Chomp Chess</title>
+<meta name="claude:search" content="A kid-friendly chess game for ages 5 to 10, built for iPad touch play. A Duolingo-style lesson path teaches each piece with mini-board puzzles, tap quizzes, safety lessons, checkmate puzzles and boss battles, with spoken instructions and star rewards. Toy army men battle silly monsters on 5x5 or 8x8 boards against a gentle bot or a grown-up, with glowing moves, a Chomp Zone danger overlay and slapstick capture animations.">
+<style>
+:root{color-scheme:light dark;--sky:#4cb8ff;--sky2:#8fd3ff;--sun:#ffd23f;--tom:#ff5a4e;--ink:#1d2340;--card:#ffffff;--soft:#eaf6ff;--pick:#fff7d1;--sql:#f4edcb;--sqd:#83b957;--k:#2a2233}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--sky:#0f2a4d;--sky2:#163a66;--ink:#f2f4ff;--card:#1d3d68;--soft:#25497a;--pick:#3a5a8a}}
+:root[data-theme=dark]{color-scheme:dark;--sky:#0f2a4d;--sky2:#163a66;--ink:#f2f4ff;--card:#1d3d68;--soft:#25497a;--pick:#3a5a8a}
+:root[data-theme=light]{color-scheme:light}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--sky);color:var(--ink);font:600 17px/1.4 ui-rounded,"SF Pro Rounded","Nunito","Arial Rounded MT Bold",system-ui,sans-serif;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
+h1,h2{margin:0;line-height:1.05}
+svg{display:block}
+.btn{background:var(--card);border-radius:22px;box-shadow:0 6px 0 rgba(0,0,0,.18);padding:10px 16px;min-height:56px;transition:transform .08s}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#fff;color:#b00020;border:3px solid #b00020;border-radius:12px;padding:8px 12px;font:600 13px/1.3 system-ui"></div>
+<script>window.addEventListener('error',function(e){var d=document.getElementById('err');if(!d)return;d.style.display='block';d.textContent='Oops, something broke: '+(e.message||'error')+(e.lineno?' (line '+e.lineno+')':'');});</script>
+
+<!-- ================= HOME / SETUP ================= -->
+<style>
+#home{position:fixed;inset:0;overflow:auto;padding:18px 18px 40px;background:linear-gradient(var(--sky) 0 62%,var(--sqd) 62%)}
+#home .wrap{max-width:1040px;margin:0 auto;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:900px) and (orientation:landscape){#home .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:center;min-height:calc(100vh - 60px);min-height:calc(100dvh - 60px)}}
+.hero{text-align:center;color:#fff}
+.hero h1{font-size:clamp(44px,8vw,76px);font-weight:900;letter-spacing:.5px;text-shadow:0 5px 0 rgba(0,0,0,.22)}
+.hero p{margin:6px 0 0;font-size:19px;opacity:.95}
+.scene{position:relative;margin:14px auto 0;width:min(100%,460px);aspect-ratio:2/1.15}
+.scene .strip{position:absolute;left:0;right:0;bottom:0;height:42%;border-radius:18px;background:repeating-conic-gradient(var(--sql) 0 25%,var(--sqd) 0 50%) 0 0/25% 50%;box-shadow:0 8px 0 rgba(0,0,0,.18)}
+.scene .s{position:absolute;bottom:14%;width:30%;animation:bob 1.6s ease-in-out infinite}
+.scene .s:nth-child(3){animation-delay:.4s}.scene .s:nth-child(4){animation-delay:.8s}.scene .s:nth-child(5){animation-delay:1.2s}
+@keyframes bob{50%{transform:translateY(-6%)}}
+.setup{background:var(--card);border-radius:30px;padding:20px;box-shadow:0 10px 0 rgba(0,0,0,.15);display:grid;gap:16px}
+.row{display:grid;gap:8px}
+.lab{font-size:14px;opacity:.7;padding-left:6px}
+.opts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
+.opt{background:var(--soft);border-radius:20px;padding:10px 6px 8px;display:grid;justify-items:center;gap:4px;min-height:64px;font-size:15px;box-shadow:0 4px 0 rgba(0,0,0,.12);border:4px solid transparent}
+.opt[aria-pressed=true]{border-color:var(--sun);background:var(--pick)}
+.opt svg{width:52px;height:52px}
+.opt.small svg{width:40px;height:40px}
+.teams{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.team{background:var(--soft);border-radius:20px;padding:8px;display:grid;gap:6px}
+.team .who{font-size:14px;text-align:center;opacity:.75}
+.team .opts{gap:6px}
+.team .opt svg{width:58px;height:58px}
+#go-learn{background:#2fb35e;color:#fff;font-size:30px;font-weight:900;min-height:84px;border-radius:28px;display:flex;align-items:center;justify-content:center;gap:12px}
+#go-learn svg{width:50px;height:50px}
+#go-learn .ls{display:flex;align-items:center;gap:4px;font-size:20px;background:rgba(0,0,0,.18);border-radius:16px;padding:2px 10px}
+#go-learn .ls svg{width:24px;height:24px}
+#play{background:var(--tom);color:#fff;font-size:28px;font-weight:900;min-height:76px;border-radius:28px;display:flex;align-items:center;justify-content:center;gap:12px}
+#play svg{width:40px;height:40px}
+.note{font-size:13px;opacity:.65;text-align:center;margin:0}
+</style>
+<section id="home">
+  <div class="wrap">
+    <div class="hero">
+      <h1>Chomp Chess</h1>
+      <p>Toy Army vs Silly Monsters</p>
+      <div class="scene" id="scene"><div class="strip"></div></div>
+    </div>
+    <div class="setup">
+      <button id="go-learn" class="btn"><svg viewBox="0 0 50 50" stroke="#2a2233" stroke-width="2.5" stroke-linejoin="round"><path d="M6 12q10-5 19 2v28q-9-6-19-2z" fill="#fff"/><path d="M44 12q-10-5-19 2v28q9-6 19-2z" fill="#eaf6ff"/><path d="M25 3l2.6 5.6 6 .6-4.5 4 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.5-4 6-.6z" fill="#ffd23f"/></svg><span>Lessons</span><span class="ls" id="go-learn-n"></span></button>
+      <div class="row"><div class="lab">Board</div><div class="opts" id="o-board"></div></div>
+      <div class="row"><div class="lab">Play against</div><div class="opts" id="o-opp"></div></div>
+      <div class="row" id="r-level"><div class="lab">Bot level</div><div class="opts" id="o-level"></div></div>
+      <div class="row" id="r-hcap"><div class="lab">Grown-up handicap</div><div class="opts" id="o-hcap"></div></div>
+      <div class="teams">
+        <div class="team"><div class="who" id="who-w">Kid goes first</div><div class="opts" id="o-tw"></div></div>
+        <div class="team"><div class="who" id="who-b">Bot</div><div class="opts" id="o-tb"></div></div>
+      </div>
+      <button id="play" class="btn"><svg viewBox="0 0 40 40"><path d="M12 6l22 14-22 14z" fill="#fff"/></svg>Play!</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= LEARN PATH ================= -->
+<style>
+#learn{position:fixed;inset:0;overflow:auto;background:var(--sky);display:none;-webkit-overflow-scrolling:touch}
+#learn .lbar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--sky)}
+#learn .lbar h1{color:#fff;font-size:34px;font-weight:900;flex:1;text-shadow:0 3px 0 rgba(0,0,0,.2)}
+.lst{display:flex;align-items:center;gap:6px;background:var(--card);border-radius:20px;padding:8px 14px;font-size:24px;font-weight:900}
+.lst svg{width:32px;height:32px}
+#path{max-width:640px;margin:0 auto;padding:6px 16px 24px;display:grid;gap:24px}
+.unit{background:var(--uc);border-radius:30px;padding:16px 16px 28px;box-shadow:0 8px 0 rgba(0,0,0,.15)}
+.uhead{display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.45);border-radius:22px;padding:8px 14px;color:#1d2340}
+.uart{width:76px;height:76px;flex:none}
+.uhead h2{font-size:30px;font-weight:900}
+.ust{display:flex;align-items:center;gap:4px;font-size:18px}.ust svg{width:24px;height:24px}
+.nodes{display:grid;justify-items:center;gap:20px;padding-top:24px}
+.nwrap{position:relative;display:grid;justify-items:center;gap:4px}
+.node{width:100px;height:100px;border-radius:50%;background:#fff;border:6px solid rgba(0,0,0,.12);box-shadow:0 7px 0 rgba(0,0,0,.2);padding:12px;display:grid;place-items:center}
+.node svg{width:100%;height:100%}
+.node.boss{width:120px;height:120px;background:#2a2233;border-color:#ffd23f}
+.node.lock{background:#d9dde6}
+.node.lock svg{opacity:.7}
+.node.cur{animation:bob 1.2s ease-in-out infinite;border-color:var(--sun);box-shadow:0 7px 0 rgba(0,0,0,.2),0 0 0 9px rgba(255,236,150,.85)}
+.node:active{transform:translateY(5px)}
+.nst{display:flex;gap:2px;min-height:28px;align-items:center;font-size:14px;color:#1d2340;font-weight:800;background:rgba(255,255,255,.5);border-radius:12px;padding:0 8px}
+.nst svg{width:26px;height:26px}
+.you{position:absolute;right:calc(100% + 6px);top:14px;width:66px;height:66px;animation:bob 1s ease-in-out infinite}
+.wob2{animation:wob .45s!important}
+#l-prac:disabled{opacity:.4}
+.node.rev{background:#eafbe6}
+.node.jump{background:#5a5368;border-color:#ffd23f;position:relative}
+.node.jump svg{opacity:.75}
+.jb{position:absolute;right:-8px;top:-8px;width:40px;height:40px}.jb svg{opacity:1!important}
+.gatecard .hold-btn{position:relative;overflow:hidden;width:min(100%,300px);min-height:84px;border-radius:24px;background:#eaf6ff;font-size:20px;font-weight:900;color:#1d2340;touch-action:none}
+.gatecard .hold-btn i{position:absolute;left:0;top:0;bottom:0;width:0;background:#45c35e;opacity:.45}
+.gatecard .hold-btn.hold i{width:100%;transition:width 2s linear}
+.gatecard .hold-btn span{position:relative}
+.gatecard p{margin:0;font-size:15px;opacity:.75}
+</style>
+<section id="learn">
+  <div class="lbar">
+    <button class="ib" id="l-home" aria-label="Home"><svg viewBox="0 0 40 40"><path d="M6 20L20 7l14 13h-4v13h-7v-9h-6v9h-7V20z" fill="#4cb8ff" stroke="#2a2233" stroke-width="2.5" stroke-linejoin="round"/></svg><small>Home</small></button>
+    <h1>Lessons</h1>
+    <div class="lst" id="lstars"></div>
+    <button class="ib" id="l-prac" aria-label="Practice"><svg viewBox="0 0 50 50" stroke="#2a2233" stroke-width="2.5" stroke-linejoin="round"><rect x="4" y="16" width="8" height="18" rx="3" fill="#ff5a4e"/><rect x="38" y="16" width="8" height="18" rx="3" fill="#ff5a4e"/><rect x="11" y="12" width="7" height="26" rx="3" fill="#ffd23f"/><rect x="32" y="12" width="7" height="26" rx="3" fill="#ffd23f"/><rect x="18" y="22" width="14" height="6" fill="#9aa"/></svg><small>Practice</small></button>
+    <button class="ib" id="l-grown" aria-label="Grown-ups"><svg viewBox="0 0 40 40" stroke="#2a2233" stroke-width="2.5" stroke-linejoin="round"><path d="M17 4h6l1 5 4 2 4-3 4 4-3 4 2 4 5 1v6l-5 1-2 4 3 4-4 4-4-3-4 2-1 5h-6l-1-5-4-2-4 3-4-4 3-4-2-4-5-1v-6l5-1 2-4-3-4 4-4 4 3 4-2z" fill="#cfd6e4"/><circle cx="20" cy="20" r="6" fill="#fff"/></svg><small>Grown-ups</small></button>
+  </div>
+  <div id="path"></div>
+</section>
+
+<!-- ================= GROWN-UPS ================= -->
+<style>
+#grown{position:fixed;inset:0;overflow:auto;background:#f4f6fb;color:#1d2340;display:none;-webkit-user-select:text;user-select:text}
+#grown .gbar0{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:10px 14px;background:#f4f6fb;border-bottom:1px solid #dde3ee}
+#grown h1{font-size:28px;font-weight:900;flex:1}
+#gbody{max-width:900px;margin:0 auto;padding:16px 16px 60px;font-weight:500}
+#gbody h3{font-size:20px;margin:26px 0 10px;font-weight:800}
+.gtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.gt{background:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 2px 0 #dde3ee;display:grid}
+.gt b{font-size:30px;font-weight:900;line-height:1.1}.gt span{font-size:14px;color:#5a6280}
+.glist{display:grid;gap:8px}
+.grow{background:#fff;border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;align-items:center;box-shadow:0 2px 0 #dde3ee}
+.grow b{display:block;font-weight:800}.grow span{font-size:14px;color:#5a6280}
+.gic{width:48px;height:48px}
+.bar{height:12px;background:#e6eaf2;border-radius:6px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:#45c35e;border-radius:6px}
+.gnote{font-size:14px;color:#5a6280;margin:8px 2px}
+.gtab{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;font-size:15px}
+.gtab th,.gtab td{padding:8px 10px;text-align:left;border-bottom:1px solid #eef1f6;white-space:nowrap}
+.gtab th{font-size:13px;color:#5a6280;font-weight:700;background:#fafbfe}
+.gset{display:flex;flex-wrap:wrap;gap:10px}.gset .btn{font-size:16px;font-weight:800;color:#1d2340}
+#g-reset{color:#b3261e}
+</style>
+<section id="grown">
+  <div class="gbar0"><button class="ib" id="g-back" aria-label="Back to lessons"><svg viewBox="0 0 40 40"><path d="M24 8L12 20l12 12" fill="none" stroke="#2a2233" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><small style="color:#1d2340">Back</small></button><h1>Grown-ups</h1></div>
+  <div id="gbody"></div>
+</section>
+
+<!-- ================= GAME ================= -->
+<style>
+#game{position:fixed;inset:0;display:none;grid-template-rows:auto minmax(0,1fr);background:var(--sky)}
+#game.on{display:grid}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 14px;flex-wrap:wrap}
+.bar .sp{flex:1}
+.ib{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:var(--card);box-shadow:0 5px 0 rgba(0,0,0,.18);position:relative;padding:0}
+.ib svg{width:38px;height:38px}
+.ib small{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:11px;color:#fff;white-space:nowrap;opacity:.9}
+.ib.off{opacity:.45}.ib.off::after{content:"";position:absolute;width:70%;height:5px;background:var(--tom);border-radius:3px;transform:rotate(-40deg)}
+.ib:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.main{display:grid;gap:14px;padding:16px 14px 14px;place-content:center;grid-template-columns:auto;grid-template-rows:auto auto auto;--bs:min(calc(100vw - 28px),calc(100vh - 330px));--bs:min(calc(100vw - 28px),calc(100dvh - 330px))}
+@media (orientation:landscape){.main{grid-template-columns:auto 250px;grid-template-rows:auto;--bs:min(calc(100vh - 130px),calc(100vw - 310px));--bs:min(calc(100dvh - 130px),calc(100vw - 310px))}}
+#board{position:relative;width:var(--bs);height:var(--bs);border-radius:18px;box-shadow:0 0 0 8px #5b8c3a,0 14px 0 6px rgba(0,0,0,.2);background:var(--sqd);touch-action:none}
+#sqs{position:absolute;inset:0;display:grid;border-radius:18px;overflow:hidden}
+.sq{position:relative;background:var(--sql)}
+.sq.d{background:var(--sqd)}
+.sq.last::before{content:"";position:absolute;inset:0;background:rgba(80,180,255,.38)}
+.sq.sel::before{content:"";position:absolute;inset:0;background:rgba(255,210,63,.75);box-shadow:inset 0 0 0 5px #ffb800}
+.sq.mv::after{content:"";position:absolute;left:33%;top:33%;width:34%;height:34%;border-radius:50%;background:#ffd23f;box-shadow:0 0 16px 6px rgba(255,214,60,.9);animation:glow 1s ease-in-out infinite}
+.sq.cap::after{content:"";position:absolute;inset:6%;border-radius:50%;border:6px solid #ffd23f;box-shadow:0 0 18px 4px rgba(255,214,60,.9),inset 0 0 14px rgba(255,214,60,.8);animation:glow 1s ease-in-out infinite}
+.sq.mv.risky::after{background:#ff6b5e;box-shadow:0 0 16px 6px rgba(255,90,78,.8)}
+.sq.cap.risky::after{border-color:#ff8a3d}
+.sq.danger{background-image:radial-gradient(circle,rgba(255,60,60,.55) 0 45%,rgba(255,60,60,.0) 72%)}
+.sq.danger .teeth{display:block}
+.teeth{display:none;position:absolute;right:3%;top:3%;width:30%;height:30%;animation:chomp .7s ease-in-out infinite;z-index:1}
+.sq.hint::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 6px #fff;animation:glow .6s ease-in-out infinite}
+@keyframes glow{50%{opacity:.55;transform:scale(.9)}}
+@keyframes chomp{50%{transform:scaleY(.6)}}
+#pcs,#fx{position:absolute;inset:0;pointer-events:none}
+#fx{z-index:5}
+.pc{position:absolute;z-index:2}
+.pc.top{z-index:4}
+.spr{width:100%;height:100%;transform-origin:50% 92%}
+.pc.turn .spr{animation:idle 1.8s ease-in-out infinite}
+@keyframes idle{50%{transform:translateY(-3%) scale(1.02,.98)}}
+.pc.incheck .spr{animation:shake .5s ease-in-out infinite;filter:drop-shadow(0 0 8px #ff2b2b) drop-shadow(0 0 4px #ff2b2b)}
+.pc.incheck::after{content:"!";position:absolute;top:-8%;right:-2%;width:34%;height:34%;display:grid;place-items:center;border-radius:50%;background:#ff3b3b;color:#fff;font-weight:900;font-size:calc(var(--bs) / 22);box-shadow:0 3px 0 rgba(0,0,0,.25)}
+@keyframes shake{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+.wob .spr{animation:wob .45s ease-in-out!important}
+@keyframes wob{20%{transform:rotate(-14deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}80%{transform:rotate(5deg)}}
+.fxi{position:absolute;pointer-events:none}
+.bub{position:absolute;padding:.2em .5em;border-radius:14px;background:#fff;color:#e5332a;font-weight:900;font-size:calc(var(--bs) / 16);border:4px solid var(--k);transform:translate(-50%,-50%) rotate(-8deg);white-space:nowrap;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.side{display:grid;gap:12px;align-content:center}
+@media (orientation:portrait){.side{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"pb pw" "ac ac"}.side #pb{grid-area:pb}.side #pw{grid-area:pw}.side .acts{grid-area:ac}}
+.pl{background:var(--card);border-radius:24px;padding:10px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center;box-shadow:0 5px 0 rgba(0,0,0,.15);border:5px solid transparent;transition:border-color .2s}
+.pl.now{border-color:var(--sun)}
+.pl .av{width:64px;height:64px}
+.pl.now .av{animation:bob 1s ease-in-out infinite}
+.pl .tray{display:flex;flex-wrap:wrap;gap:0;min-height:30px;align-content:center}
+.pl .tray svg{width:28px;height:28px;margin-right:-6px}
+.think{display:none;gap:5px;padding:4px}
+.pl.thinking .think{display:flex}.pl.thinking .tray{display:none}
+.think i{width:10px;height:10px;border-radius:50%;background:var(--ink);opacity:.5;animation:dot 1s infinite}
+.think i:nth-child(2){animation-delay:.15s}.think i:nth-child(3){animation-delay:.3s}
+@keyframes dot{50%{transform:translateY(-6px);opacity:1}}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.big{min-height:84px;border-radius:24px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:15px;font-weight:800}
+.big svg{width:44px;height:44px}
+#undo{background:#ffe9a8;color:#5b3d00}#hint{background:#fff;color:#1d2340}
+.big:disabled{opacity:.45}
+#game.lesson .pl,#game.lesson .acts,#game.lesson .tip{display:none}
+.lp{display:none;gap:12px;align-content:start}
+#game.lesson .lp{display:grid}
+@media (orientation:portrait){#game.lesson .side{grid-template-columns:minmax(0,1fr);grid-template-areas:none}}
+.lprog{display:flex;gap:6px;background:var(--card);border-radius:20px;padding:12px;box-shadow:0 5px 0 rgba(0,0,0,.15)}
+.lprog i{flex:1;height:16px;border-radius:8px;background:rgba(0,0,0,.12)}
+.lprog i.done{background:#45c35e}.lprog i.now{background:var(--sun);animation:glow 1s ease-in-out infinite}
+.lgoal{background:var(--card);border-radius:24px;padding:10px;display:flex;justify-content:center;flex-wrap:wrap;gap:14px;min-height:96px;align-items:center;box-shadow:0 5px 0 rgba(0,0,0,.15)}
+.gi{display:flex;align-items:center;gap:4px}.gi svg{width:64px;height:64px}.gi b{font-size:34px;font-weight:900}
+.lbtns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (orientation:portrait){.lbtns{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}}
+#lp-say,#lp-hint{background:#fff;color:#1d2340}#lp-redo{background:#ffe9a8;color:#5b3d00}#lp-stuck{background:#ffd9cf;color:#7a2a12}#lp-go{background:#45c35e;color:#fff}
+.sq .itm{position:absolute;inset:14%;pointer-events:none;z-index:1}
+.sq .itm svg{width:100%;height:100%;animation:twinkle 1.6s ease-in-out infinite}
+@keyframes twinkle{50%{transform:scale(1.1) rotate(8deg)}}
+.sq.good::after{content:"";position:absolute;inset:12%;border-radius:50%;background:rgba(98,210,111,.55);border:5px solid #2fa84f}
+.sq.bad{animation:badf .6s}
+@keyframes badf{30%{box-shadow:inset 0 0 0 999px rgba(255,59,59,.6)}}
+.sq.zone{background-image:repeating-linear-gradient(45deg,rgba(255,60,60,.42) 0 10px,rgba(255,60,60,.22) 10px 20px)}
+.sq.tgt::before{content:"";position:absolute;inset:5%;border-radius:50%;border:5px dashed #ff3b3b;animation:spin 5s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.dstars{display:flex;gap:6px}.dstars svg{width:76px;height:76px;animation:pop .45s cubic-bezier(.3,1.6,.5,1) backwards}
+.dstars svg:nth-child(2){animation-delay:.3s}.dstars svg:nth-child(3){animation-delay:.6s}
+#d-next{background:#45c35e}
+.tip{margin:0;font-size:13px;color:#fff;opacity:.85;text-align:center;grid-column:1/-1}
+</style>
+<section id="game">
+  <div class="bar">
+    <button class="ib" id="b-home" aria-label="Home"><svg viewBox="0 0 40 40"><path d="M6 20L20 7l14 13h-4v13h-7v-9h-6v9h-7V20z" fill="#4cb8ff" stroke="#2a2233" stroke-width="2.5" stroke-linejoin="round"/></svg><small>Home</small></button>
+    <span class="sp"></span>
+    <button class="ib" id="t-classic" aria-label="Classic pieces"></button>
+    <button class="ib" id="t-chomp" aria-label="Chomp Zone"></button>
+    <button class="ib" id="t-sound" aria-label="Sound"></button>
+    <button class="ib" id="t-voice" aria-label="Voice"></button>
+  </div>
+  <div class="main">
+    <div id="board" role="grid" aria-label="Chess board"><div id="sqs"></div><div id="pcs"></div><div id="fx"></div></div>
+    <div class="side">
+      <div class="pl" id="pb"><div class="av"></div><div><div class="tray"></div><div class="think"><i></i><i></i><i></i></div></div></div>
+      <div class="pl" id="pw"><div class="av"></div><div><div class="tray"></div><div class="think"><i></i><i></i><i></i></div></div></div>
+      <div class="acts">
+        <button class="btn big" id="undo"><svg viewBox="0 0 44 44"><path d="M16 8L6 18l10 10" fill="none" stroke="#5b3d00" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 18h18a11 11 0 0 1 0 22h-6" fill="none" stroke="#5b3d00" stroke-width="5" stroke-linecap="round"/></svg>Oops!</button>
+        <button class="btn big" id="hint"><svg viewBox="0 0 44 44"><path d="M22 4a13 13 0 0 0-8 23c2 2 3 4 3 6h10c0-2 1-4 3-6A13 13 0 0 0 22 4z" fill="#ffd23f" stroke="#2a2233" stroke-width="2.5"/><rect x="16" y="35" width="12" height="5" rx="2" fill="#9aa" stroke="#2a2233" stroke-width="2"/><path d="M22 14v10M17 19h10" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>Hint</button>
+      </div>
+      <p class="tip">Tap a piece, then a glowing spot. Tap during a battle to skip it.</p>
+      <div class="lp" id="lp">
+        <div class="lprog" id="lp-prog"></div>
+        <div class="lgoal" id="lp-goal"></div>
+        <div class="lbtns">
+          <button class="btn big" id="lp-say"><svg viewBox="0 0 40 40" stroke="#2a2233" stroke-width="2.5" stroke-linejoin="round"><path d="M6 15h7l9-8v26l-9-8H6z" fill="#ffd23f"/><path d="M27 14q5 6 0 12M31 10q9 10 0 20" fill="none" stroke-linecap="round"/></svg>Hear it</button>
+          <button class="btn big" id="lp-hint"><svg viewBox="0 0 44 44"><path d="M22 4a13 13 0 0 0-8 23c2 2 3 4 3 6h10c0-2 1-4 3-6A13 13 0 0 0 22 4z" fill="#ffd23f" stroke="#2a2233" stroke-width="2.5"/><rect x="16" y="35" width="12" height="5" rx="2" fill="#9aa" stroke="#2a2233" stroke-width="2"/></svg>Hint</button>
+          <button class="btn big" id="lp-stuck"><svg viewBox="0 0 44 44" stroke="#2a2233" stroke-width="2.5" stroke-linejoin="round"><path d="M12 24V12a3 3 0 0 1 6 0v9V8a3 3 0 0 1 6 0v13V10a3 3 0 0 1 6 0v12-6a3 3 0 0 1 6 0v12c0 10-6 16-14 16s-11-4-14-10l-4-8a3 3 0 0 1 5-3z" fill="#ffcf9e"/></svg>Stuck!</button>
+          <button class="btn big" id="lp-go"><svg viewBox="0 0 40 40"><path d="M12 6l22 14-22 14z" fill="#fff" stroke="#2a2233" stroke-width="2.5" stroke-linejoin="round"/></svg>Next</button>
+          <button class="btn big" id="lp-redo"><svg viewBox="0 0 44 44"><path d="M34 14A14 14 0 1 0 36 26" fill="none" stroke="#5b3d00" stroke-width="5" stroke-linecap="round"/><path d="M36 5v11H25" fill="none" stroke="#5b3d00" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>Start over</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= OVERLAYS ================= -->
+<style>
+.ov{position:fixed;inset:0;display:none;place-items:center;background:rgba(10,20,40,.55);z-index:20;padding:20px}
+.ov.on{display:grid}
+.card{background:var(--card);border-radius:32px;padding:24px;text-align:center;display:grid;gap:14px;justify-items:center;box-shadow:0 12px 0 rgba(0,0,0,.2);width:min(100%,460px);animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.card h2{font-size:40px;font-weight:900}
+.card .hero-av{width:150px;height:150px;animation:bob 1s ease-in-out infinite}
+.card .row2{display:flex;gap:14px}
+.card .row2 .btn{min-width:120px;min-height:76px;display:grid;place-items:center}
+.card .row2 svg{width:44px;height:44px}
+.promos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%}
+.promos button{background:var(--soft);border-radius:20px;aspect-ratio:1;padding:6px;box-shadow:0 4px 0 rgba(0,0,0,.15)}
+#rain{position:fixed;inset:0;pointer-events:none;z-index:21;overflow:hidden}
+</style>
+<div class="ov" id="ov-end"><div class="card"><div class="hero-av" id="end-av"></div><h2 id="end-t">You win!</h2><div class="row2"><button class="btn" id="e-again" aria-label="Play again"><svg viewBox="0 0 44 44"><path d="M34 14A14 14 0 1 0 36 26" fill="none" stroke="#ff5a4e" stroke-width="5" stroke-linecap="round"/><path d="M36 5v11H25" fill="none" stroke="#ff5a4e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="btn" id="e-home" aria-label="Home"><svg viewBox="0 0 40 40"><path d="M6 20L20 7l14 13h-4v13h-7v-9h-6v9h-7V20z" fill="#4cb8ff" stroke="#2a2233" stroke-width="2.5" stroke-linejoin="round"/></svg></button><button class="btn" id="e-look" aria-label="Look at the board"><svg viewBox="0 0 44 44"><circle cx="19" cy="19" r="11" fill="#eaf6ff" stroke="#2a2233" stroke-width="4"/><path d="M27 27l10 10" stroke="#2a2233" stroke-width="5" stroke-linecap="round"/></svg></button></div></div></div>
+<div class="ov" id="ov-done"><div class="card"><div class="hero-av" id="d-art"></div><h2 id="d-t">Lesson done!</h2><div class="dstars" id="d-stars"></div><div class="row2"><button class="btn" id="d-again" aria-label="Play this lesson again"><svg viewBox="0 0 44 44"><path d="M34 14A14 14 0 1 0 36 26" fill="none" stroke="#ff5a4e" stroke-width="5" stroke-linecap="round"/><path d="M36 5v11H25" fill="none" stroke="#ff5a4e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="btn" id="d-map" aria-label="All lessons"><svg viewBox="0 0 44 44" stroke="#2a2233" stroke-width="2.5"><circle cx="11" cy="34" r="6" fill="#45c35e"/><circle cx="31" cy="24" r="6" fill="#ffd23f"/><circle cx="15" cy="11" r="6" fill="#d9dde6"/><path d="M15 30l11-4M27 20l-8-6" fill="none" stroke-dasharray="3 3"/></svg></button><button class="btn" id="d-next" aria-label="Next lesson"><svg viewBox="0 0 40 40"><path d="M12 6l22 14-22 14z" fill="#fff" stroke="#2a2233" stroke-width="2.5" stroke-linejoin="round"/></svg></button></div></div></div>
+<div class="ov" id="ov-gate"><div class="card gatecard"><h2 style="font-size:28px">Grown-ups only</h2><p>Press and hold the button for 2 seconds.</p><button class="hold-btn" id="gate-btn"><i></i><span>Hold here</span></button><button class="btn" id="gate-x">Cancel</button></div></div>
+<div class="ov" id="ov-promo"><div class="card"><h2>Power up!</h2><div class="promos" id="promos"></div></div></div>
+<div id="rain"></div>
+
+<script>
+/*@@ENGINE@@*/
+</script>
+<script>
+(function () {
+'use strict';
+/*@@APP@@*/
+})();
+</script>
+</body>
+</html>

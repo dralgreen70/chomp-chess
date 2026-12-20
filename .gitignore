@@ -1,0 +1,6 @@
+node_modules/
+dist/
+artifact/
+tests/e2e/solutions.json
+tests/e2e/*.png
+.DS_Store
