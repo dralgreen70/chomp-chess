@@ -443,12 +443,12 @@ function renderLP() {
   }
   $('lp-goal').innerHTML = g;
   $('lp-stuck').style.display = st.type === 'quiz' ? '' : 'none';
-  $('lp-go').style.display = st.type === 'intro' ? '' : 'none';
+  $('lp-go').style.display = st.type === 'intro' && L.moves >= 1 ? '' : 'none'; // no skipping before trying it
   $('lp-hint').disabled = L.lock || G.turn !== 'w';
 }
 $('lp-say').addEventListener('click', () => { ac(); speakStep(); });
 $('lp-redo').addEventListener('click', () => { if (!L || busy) return; SFX.undo(); startStep(); });
-$('lp-go').addEventListener('click', () => { if (!L || L.lock || busy) return; stepWin(); });
+$('lp-go').addEventListener('click', () => { if (!L || L.lock || busy || (L.st.type === 'intro' && L.moves < 1)) return; stepWin(); });
 $('lp-stuck').addEventListener('click', () => {
   if (!L || L.lock || L.st.type !== 'quiz') return;
   if (!L.answers.size) stepWin();
@@ -531,7 +531,7 @@ function drawGrown() {
     let good = 0, bad = 0, tries = 0;
     for (const l of u.lessons) for (const st of l.steps) { const s = PROG.ss[st.key]; if (!s) continue; tries += s.tries; good += s.good; if (st.type === 'quiz' || st.type === 'pick') bad += s.wrong; }
     const pct = good + bad ? Math.round(100 * good / (good + bad)) : null;
-    h += `<div class="grow"><div class="gic">${unitArt(u)}</div><div class="gbar"><b>${esc(u.title)}</b><div class="bar"><i style="width:${pct == null ? 0 : pct}%"></i></div><span>${pct == null ? 'Not practiced yet' : `${pct}% of quiz taps right`}${tries ? ` · ${tries} step${tries === 1 ? '' : 's'} played` : ''}</span></div></div>`;
+    h += `<div class="grow"><div class="gic">${unitArt(u)}</div><div class="gbar"><b>${esc(u.title)}</b><div class="pbar"><i style="width:${pct == null ? 0 : pct}%"></i></div><span>${pct == null ? 'Not practiced yet' : `${pct}% of quiz taps right`}${tries ? ` · ${tries} step${tries === 1 ? '' : 's'} played` : ''}</span></div></div>`;
   }
   h += `</div>`;
 

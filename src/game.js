@@ -122,9 +122,29 @@ const SFX = {
 };
 
 // ====================== VOICE (Web Speech) ======================
+let VOICE = null, lastUtt = null, sayT = null;
+function pickVoice() { // a clear US English voice when the device has one
+  try {
+    const vs = speechSynthesis.getVoices(), us = vs.filter(v => /^en[-_]US/i.test(v.lang));
+    const pref = ['Samantha', 'Ava', 'Allison', 'Susan', 'Karen', 'Google US English', 'Microsoft Aria', 'Microsoft Jenny'];
+    VOICE = pref.map(n => us.find(v => v.name.indexOf(n) === 0)).find(Boolean) || us.find(v => v.localService) || us[0] || vs.find(v => /^en/i.test(v.lang)) || null;
+    document.documentElement.dataset.voice = VOICE ? VOICE.name : '';
+  } catch (e) { VOICE = null; }
+}
+if ('speechSynthesis' in window) { pickVoice(); try { speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch (e) {} }
 function say(text) {
   if (!S.voice || !('speechSynthesis' in window)) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1; u.pitch = 1.25; speechSynthesis.speak(u); } catch (e) {}
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US'; u.rate = 1; u.pitch = 1.2;
+    try { if (VOICE) u.voice = VOICE; } catch (e) {} // a voice the browser refuses must never silence the app
+    lastUtt = u; // keep a reference: iOS can drop an utterance that gets garbage-collected
+    clearTimeout(sayT);
+    if (speechSynthesis.speaking || speechSynthesis.pending) {
+      speechSynthesis.cancel(); // iOS Safari drops a speak() issued in the same tick as cancel(), so wait a moment
+      sayT = setTimeout(() => { try { speechSynthesis.speak(u); } catch (e) {} }, 120);
+    } else speechSynthesis.speak(u);
+  } catch (e) {}
 }
 const pick = a => a[(Math.random() * a.length) | 0];
 
@@ -156,6 +176,9 @@ function drawHome() {
   $('who-w').textContent = S.opp === 'bot' ? 'Kid (goes first)' : 'Kid (goes first)';
   $('who-b').textContent = S.opp === 'bot' ? 'Gentle Bot' : 'Grown-up';
   $('go-learn-n').innerHTML = STARSVG(true) + totalStars();
+  const sg = savedGame();
+  $('continue').hidden = !sg;
+  if (sg) $('continue-sub').textContent = `${sg.cfg.board === 'mini' ? '5×5' : '8×8'} vs ${sg.cfg.opp === 'bot' ? 'Bot' : 'Grown-up'} · move ${Math.ceil(sg.moves.length / 2)}`;
   const sc = $('scene');
   sc.querySelectorAll('.s').forEach(e => e.remove());
   [['r', 'w', 2], ['n', 'w', 22], ['n', 'b', 48], ['r', 'b', 68]].forEach(([t, c, x]) => {
@@ -168,6 +191,20 @@ document.querySelector('#home .setup').addEventListener('click', e => {
   const k = b.dataset.k; let v = b.dataset.v; if (k === 'level') v = +v;
   S[k] = v; save(); SFX.select(); drawHome(); snap();
 });
+
+// ====================== SAVED GAME (survives Safari reloading a background tab) ======================
+const GKEY = 'chompchess.game.v1';
+function saveGame() {
+  if (mode !== 'game' || !G || over) return;
+  if (!G.history.length) return clearGame();
+  try { localStorage.setItem(GKEY, JSON.stringify({ t: Date.now(), cfg: { board: S.board, opp: S.opp, level: S.level, hcap: S.hcap }, moves: G.history.map(u => ({ f: u.m.from, t: u.m.to, p: u.m.promo || null })) })); } catch (e) {}
+}
+function clearGame() { try { localStorage.removeItem(GKEY); } catch (e) {} }
+function savedGame() { try { const s = JSON.parse(localStorage.getItem(GKEY)); return s && s.moves && s.moves.length && s.cfg ? s : null; } catch (e) { return null; } }
+function continueGame() {
+  const s = savedGame(); if (!s) return;
+  Object.assign(S, s.cfg); save(); startGame(s.moves);
+}
 
 // ====================== GAME SETUP ======================
 function startGame(replay) {
@@ -183,7 +220,8 @@ function startGame(replay) {
   buildBoard();
   show('game');
   render();
-  if (!replay) say(S.opp === 'bot' ? "Let's play! You go first." : "Let's play! Kid goes first.");
+  if (!replay) { clearGame(); say(S.opp === 'bot' ? "Let's play! You go first." : "Let's play! Kid goes first."); }
+  else say('Welcome back! Your turn.');
   const st = Engine.status(G); if (st.over) endGame(st, true); else next();
   snap();
 }
@@ -292,15 +330,59 @@ for (const k of Object.keys(TOG)) $('t-' + k).addEventListener('click', () => {
 });
 
 // ====================== INPUT ======================
+// Pressing your own piece selects it (legal spots glow); drag it to a glowing spot, or lift and tap one.
+let drag = null, dropped = false;
+function sqAt(x, y) {
+  const r = $('board').getBoundingClientRect(), s = r.width / G.W;
+  const f = Math.floor((x - r.left) / s), row = Math.floor((y - r.top) / s);
+  return f < 0 || f >= G.W || row < 0 || row >= G.H ? -1 : (G.H - 1 - row) * G.W + f;
+}
+function canDrag(sq) {
+  const p = G.board[sq];
+  if (!p || p.c !== G.turn || isBot(G.turn)) return false;
+  if (mode === 'lesson' && (!L || L.lock || L.st.type === 'quiz' || L.st.type === 'pick')) return false;
+  return true;
+}
 $('board').addEventListener('pointerdown', e => {
   e.preventDefault(); ac();
   if (busy) { skip(); return; }
-  if (over || !G) return;
-  const r = $('board').getBoundingClientRect(), s = r.width / G.W;
-  const f = Math.floor((e.clientX - r.left) / s), row = Math.floor((e.clientY - r.top) / s);
-  if (f < 0 || f >= G.W || row < 0 || row >= G.H) return;
-  tap((G.H - 1 - row) * G.W + f);
+  if (over || !G || drag) return;
+  const sq = sqAt(e.clientX, e.clientY); if (sq < 0) return;
+  if (canDrag(sq)) {
+    const wasSel = sel === sq;
+    if (!wasSel) tap(sq);
+    drag = { sq, x: e.clientX, y: e.clientY, wasSel, started: false, id: e.pointerId, el: null };
+    try { $('board').setPointerCapture(e.pointerId); } catch (err) {}
+    return;
+  }
+  tap(sq);
 });
+$('board').addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.started) {
+    if (Math.hypot(dx, dy) < 8 || sel !== drag.sq) return;
+    const p = G.board[drag.sq]; drag.el = p && els.get(p.id);
+    if (!drag.el) { drag = null; return; }
+    drag.started = true; drag.el.classList.add('top', 'drag');
+  }
+  drag.el.style.transform = `translate(${dx}px,${dy}px) scale(1.15)`;
+});
+function endDrag(e, cancel) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  try { $('board').releasePointerCapture(e.pointerId); } catch (err) {}
+  if (!d.started) { if (d.wasSel && !cancel) tap(d.sq); return; } // plain tap on the selected piece: deselect, as before
+  const to = cancel ? -1 : sqAt(e.clientX, e.clientY);
+  d.el.classList.remove('drag'); d.el.style.transform = '';
+  if (to >= 0 && to !== d.sq && selMoves.some(m => m.to === to)) { dropped = true; tap(to); return; }
+  if (to === d.sq) return; // put back where it was: stays selected
+  try { d.el.animate([{ transform: `translate(${e.clientX - d.x}px,${e.clientY - d.y}px) scale(1.15)` }, { transform: 'translate(0,0)' }], { duration: RM.matches ? 1 : 220, easing: 'ease-out' }); } catch (err) {}
+  SFX.wobble();
+  sel = -1; selMoves = []; hintMv = null; renderMarks(); // a fresh start for the next tap
+}
+$('board').addEventListener('pointerup', e => endDrag(e, false));
+$('board').addEventListener('pointercancel', e => endDrag(e, true));
 function wobble(sq) { const p = G.board[sq]; const el = p && els.get(p.id); if (!el) return; el.classList.remove('wob'); void el.offsetWidth; el.classList.add('wob'); SFX.wobble(); setTimeout(() => el.classList.remove('wob'), 460); }
 async function tap(sq) {
   if (mode === 'lesson') { if (!L || L.lock) return; if (lessonTap(sq)) return; }
@@ -339,6 +421,7 @@ function promoPick(c) {
 
 // ====================== ANIMATION KIT ======================
 let skipping = false; const active = new Set(), waiters = new Set();
+const RM = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)')) || { matches: false };
 function A(el, kf, o) {
   const a = el.animate(kf, { duration: skipping ? 1 : (o.duration || 300), easing: o.easing || 'ease', fill: 'forwards', delay: skipping ? 0 : (o.delay || 0) });
   active.add(a); if (skipping) a.finish();
@@ -349,12 +432,12 @@ function skip() { if (skipping) return; skipping = true; for (const o of waiters
 const tr = (x, y, extra = '') => ({ transform: `translate(${x}px,${y}px) ${extra}` });
 function fx(html, x, y, w, h, cls = 'fxi') { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; d.style.cssText = `left:${x - w / 2}px;top:${y - h / 2}px;width:${w}px;height:${h}px`; $('fx').appendChild(d); return d; }
 function bubble(text, x, y) {
-  if (skipping) return; const d = document.createElement('div'); d.className = 'bub'; d.textContent = text; d.style.left = x + 'px'; d.style.top = y + 'px'; $('fx').appendChild(d);
+  if (skipping || RM.matches) return; const d = document.createElement('div'); d.className = 'bub'; d.textContent = text; d.style.left = x + 'px'; d.style.top = y + 'px'; $('fx').appendChild(d);
   A(d, [{ transform: 'translate(-50%,-50%) rotate(-8deg) scale(0)' }, { transform: 'translate(-50%,-50%) rotate(-8deg) scale(1.25)', offset: .25 }, { transform: 'translate(-50%,-50%) rotate(-8deg) scale(1)', offset: .4 }, { transform: 'translate(-50%,-70%) rotate(-8deg) scale(1)', opacity: 0 }], { duration: 900 }).then(() => d.remove());
 }
 const CONF = ['#ff5a4e', '#ffd23f', '#4cb8ff', '#62d26f', '#b27dff', '#ff8ad8'];
 function confetti(x, y, n, s) {
-  if (skipping) return;
+  if (skipping || RM.matches) return;
   for (let i = 0; i < n; i++) {
     const d = fx('', x, y, s * .09, s * .14); d.style.background = pick(CONF); d.style.borderRadius = '3px';
     const vx = (Math.random() * 2 - 1) * s * 1.6, vy = -s * (0.6 + Math.random() * 1.2);
@@ -362,19 +445,19 @@ function confetti(x, y, n, s) {
   }
 }
 function puff(x, y, s, n = 7) {
-  if (skipping) return;
+  if (skipping || RM.matches) return;
   for (let i = 0; i < n; i++) {
     const a = i / n * Math.PI * 2, d = fx('', x, y, s * .45, s * .45); d.style.background = '#fff'; d.style.borderRadius = '50%'; d.style.border = '3px solid rgba(42,34,51,.25)';
     A(d, [{ ...tr(0, 0, 'scale(.3)'), opacity: 1 }, { ...tr(Math.cos(a) * s * .55, Math.sin(a) * s * .35 - s * .1, 'scale(1.1)'), opacity: 0 }], { duration: 650, easing: 'ease-out' }).then(() => d.remove());
   }
 }
 function sparkStar(x, y, s, color = '#ffd23f') {
-  if (skipping) return;
+  if (skipping || RM.matches) return;
   const d = fx(`<svg viewBox="0 0 40 40"><path d="${star(20, 20, 19, 7)}" fill="${color}" stroke="${K}" stroke-width="2"/></svg>`, x, y, s * .7, s * .7);
   A(d, [{ transform: 'scale(0) rotate(0)' }, { transform: 'scale(1.2) rotate(40deg)', offset: .3 }, { transform: 'scale(.2) rotate(90deg)', opacity: 0 }], { duration: 500 }).then(() => d.remove());
 }
 function dizzy(x, y, s) {
-  if (skipping) return;
+  if (skipping || RM.matches) return;
   for (let i = 0; i < 3; i++) {
     const d = fx(`<svg viewBox="0 0 20 20"><path d="${star(10, 10, 9)}" fill="#ffd23f" stroke="${K}" stroke-width="1.5"/></svg>`, x, y, s * .22, s * .22);
     const k = [];
@@ -496,7 +579,8 @@ async function slide(el, from, to, t) {
 
 // ====================== MOVES & TURNS ======================
 async function doMove(m) {
-  busy = true; sel = -1; selMoves = []; hintMv = null; renderMarks();
+  const fromDrop = dropped; dropped = false;
+  busy = true; skipping = !!RM.matches; sel = -1; selMoves = []; hintMv = null; renderMarks();
   const mover = G.board[m.from], el = els.get(mover.id), victim = m.captured;
   el.classList.add('top'); el.classList.remove('turn');
   const jobs = [];
@@ -514,7 +598,8 @@ async function doMove(m) {
       cx: v.x + s / 2, cy: v.y + s / 2, fx0: { x: a.x + s / 2, y: a.y + s * .35 }, vTheme: themeOf(victim.c),
     };
     jobs.push(CAP[chooseCap(themeOf(mover.c), mover.t)](c));
-  } else jobs.push(slide(el, m.from, m.to, mover.t));
+  } else if (!fromDrop) jobs.push(slide(el, m.from, m.to, mover.t));
+  else SFX.move();
   await Promise.all(jobs);
   Engine.make(G, m);
   skipping = false; $('fx').innerHTML = '';
@@ -523,7 +608,7 @@ async function doMove(m) {
   if (m.promo) { const b = pos(m.to); confetti(b.x + b.s / 2, b.y + b.s / 2, 20, b.s); }
   busy = false;
   afterMove(m, mover, victim);
-  snap();
+  saveGame(); snap();
 }
 function afterMove(m, mover, victim) {
   if (mode === 'lesson') return lessonAfter(m, mover, victim);
@@ -548,7 +633,7 @@ function next() {
   }, S.level >= 3 ? 350 : 650);
 }
 function endGame(st, quiet) {
-  over = st; render();
+  over = st; render(); clearGame();
   if (!quiet) logGame(st);
   const winC = st.winner, t = $('end-t');
   if (st.result === 'mate') {
@@ -564,6 +649,7 @@ function endGame(st, quiet) {
   setTimeout(() => { if (over === st && screen === 'game') $('ov-end').classList.add('on'); }, quiet ? 0 : 700);
 }
 function rain() {
+  if (RM.matches) return;
   const box = $('rain');
   for (let i = 0; i < 70; i++) {
     const d = document.createElement('div'); const w = 8 + Math.random() * 10;

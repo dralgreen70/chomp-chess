@@ -6,7 +6,7 @@ $('undo').addEventListener('click', () => {
   do { Engine.unmake(G); } while (G.history.length && isBot(G.turn));
   over = null; sel = -1; selMoves = []; hintMv = null; $('ov-end').classList.remove('on');
   SFX.undo(); say(pick(['Oops! Try again.', 'Let\'s try that again!', 'Rewind!']));
-  render(); next(); snap();
+  render(); next(); saveGame(); snap();
 });
 $('hint').addEventListener('click', () => {
   if (busy || over || isBot(G.turn)) return;
@@ -19,6 +19,7 @@ $('hint').addEventListener('click', () => {
   }, 30);
 });
 $('b-home').addEventListener('click', () => { SFX.select(); if (mode === 'lesson') showLearn(); else show('home'); snap(); });
+$('continue').addEventListener('click', () => { ac(); continueGame(); });
 $('e-home').addEventListener('click', () => { show('home'); snap(); });
 $('e-again').addEventListener('click', () => startGame());
 $('e-look').addEventListener('click', () => $('ov-end').classList.remove('on'));

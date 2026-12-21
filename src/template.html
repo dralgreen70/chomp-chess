@@ -60,9 +60,23 @@ svg{display:block}
 #go-learn svg{width:50px;height:50px}
 #go-learn .ls{display:flex;align-items:center;gap:4px;font-size:20px;background:rgba(0,0,0,.18);border-radius:16px;padding:2px 10px}
 #go-learn .ls svg{width:24px;height:24px}
+#continue{background:var(--sun);color:#3d2a00;min-height:76px;border-radius:26px;display:flex;align-items:center;justify-content:center;gap:12px;text-align:left}
+#continue[hidden]{display:none}
+#continue svg{width:44px;height:44px;flex:none}#continue b{display:block;font-size:24px;font-weight:900;line-height:1.1}#continue small{font-size:14px;opacity:.8}
+#play{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));z-index:3;box-shadow:0 6px 0 rgba(0,0,0,.18),0 0 0 6px var(--card)}
 #play{background:var(--tom);color:#fff;font-size:28px;font-weight:900;min-height:76px;border-radius:28px;display:flex;align-items:center;justify-content:center;gap:12px}
 #play svg{width:40px;height:40px}
 .note{font-size:13px;opacity:.65;text-align:center;margin:0}
+@media (orientation:portrait),(max-height:700px){
+  #home{padding-top:10px}
+  .hero h1{font-size:clamp(34px,7vw,52px)}
+  .hero p{font-size:16px;margin-top:2px}
+  .scene{width:min(62%,330px);margin-top:6px}
+  .setup{padding:14px;gap:12px}
+  .opt{min-height:56px;padding:8px 4px 6px}
+  .opt svg{width:42px;height:42px}.team .opt svg{width:48px;height:48px}
+}
+@media (max-width:500px){.scene{display:none}.hero p{display:none}#go-learn,#continue{min-height:68px;font-size:24px}}
 </style>
 <section id="home">
   <div class="wrap">
@@ -72,6 +86,7 @@ svg{display:block}
       <div class="scene" id="scene"><div class="strip"></div></div>
     </div>
     <div class="setup">
+      <button id="continue" class="btn" hidden><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="#fff" stroke="#2a2233" stroke-width="2.5"/><path d="M17 13l13 9-13 9z" fill="#ff5a4e" stroke="#2a2233" stroke-width="2.5" stroke-linejoin="round"/></svg><span><b>Continue game</b><small id="continue-sub"></small></span></button>
       <button id="go-learn" class="btn"><svg viewBox="0 0 50 50" stroke="#2a2233" stroke-width="2.5" stroke-linejoin="round"><path d="M6 12q10-5 19 2v28q-9-6-19-2z" fill="#fff"/><path d="M44 12q-10-5-19 2v28q9-6 19-2z" fill="#eaf6ff"/><path d="M25 3l2.6 5.6 6 .6-4.5 4 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.5-4 6-.6z" fill="#ffd23f"/></svg><span>Lessons</span><span class="ls" id="go-learn-n"></span></button>
       <div class="row"><div class="lab">Board</div><div class="opts" id="o-board"></div></div>
       <div class="row"><div class="lab">Play against</div><div class="opts" id="o-opp"></div></div>
@@ -148,7 +163,7 @@ svg{display:block}
 .grow{background:#fff;border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;align-items:center;box-shadow:0 2px 0 #dde3ee}
 .grow b{display:block;font-weight:800}.grow span{font-size:14px;color:#5a6280}
 .gic{width:48px;height:48px}
-.bar{height:12px;background:#e6eaf2;border-radius:6px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:#45c35e;border-radius:6px}
+.pbar{height:12px;background:#e6eaf2;border-radius:6px;overflow:hidden;margin:4px 0}.pbar i{display:block;height:100%;background:#45c35e;border-radius:6px}
 .gnote{font-size:14px;color:#5a6280;margin:8px 2px}
 .gtab{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;font-size:15px}
 .gtab th,.gtab td{padding:8px 10px;text-align:left;border-bottom:1px solid #eef1f6;white-space:nowrap}
@@ -172,6 +187,7 @@ svg{display:block}
 .ib small{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:11px;color:#fff;white-space:nowrap;opacity:.9}
 .ib.off{opacity:.45}.ib.off::after{content:"";position:absolute;width:70%;height:5px;background:var(--tom);border-radius:3px;transform:rotate(-40deg)}
 .ib:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+@media (max-width:500px){.bar{gap:6px;padding:8px 10px}.bar .ib{width:52px;height:52px;border-radius:16px}.bar .ib svg{width:32px;height:32px}.bar .ib small{font-size:9px;bottom:-16px}}
 .main{display:grid;gap:14px;padding:16px 14px 14px;place-content:center;grid-template-columns:auto;grid-template-rows:auto auto auto;--bs:min(calc(100vw - 28px),calc(100vh - 330px));--bs:min(calc(100vw - 28px),calc(100dvh - 330px))}
 @media (orientation:landscape){.main{grid-template-columns:auto 250px;grid-template-rows:auto;--bs:min(calc(100vh - 130px),calc(100vw - 310px));--bs:min(calc(100dvh - 130px),calc(100vw - 310px))}}
 #board{position:relative;width:var(--bs);height:var(--bs);border-radius:18px;box-shadow:0 0 0 8px #5b8c3a,0 14px 0 6px rgba(0,0,0,.2);background:var(--sqd);touch-action:none}
@@ -182,8 +198,8 @@ svg{display:block}
 .sq.sel::before{content:"";position:absolute;inset:0;background:rgba(255,210,63,.75);box-shadow:inset 0 0 0 5px #ffb800}
 .sq.mv::after{content:"";position:absolute;left:33%;top:33%;width:34%;height:34%;border-radius:50%;background:#ffd23f;box-shadow:0 0 16px 6px rgba(255,214,60,.9);animation:glow 1s ease-in-out infinite}
 .sq.cap::after{content:"";position:absolute;inset:6%;border-radius:50%;border:6px solid #ffd23f;box-shadow:0 0 18px 4px rgba(255,214,60,.9),inset 0 0 14px rgba(255,214,60,.8);animation:glow 1s ease-in-out infinite}
-.sq.mv.risky::after{background:#ff6b5e;box-shadow:0 0 16px 6px rgba(255,90,78,.8)}
-.sq.cap.risky::after{border-color:#ff8a3d}
+.sq.mv.risky::after{left:30%;top:30%;width:40%;height:40%;border-radius:5px;transform:rotate(45deg);background:repeating-linear-gradient(90deg,#e53935 0 5px,#fff 5px 9px);box-shadow:0 0 0 3px #2a2233;animation:none}
+.sq.cap.risky::after{border-style:dashed;border-color:#e53935;box-shadow:0 0 0 3px #2a2233;animation:none}
 .sq.danger{background-image:radial-gradient(circle,rgba(255,60,60,.55) 0 45%,rgba(255,60,60,.0) 72%)}
 .sq.danger .teeth{display:block}
 .teeth{display:none;position:absolute;right:3%;top:3%;width:30%;height:30%;animation:chomp .7s ease-in-out infinite;z-index:1}
@@ -194,6 +210,8 @@ svg{display:block}
 #fx{z-index:5}
 .pc{position:absolute;z-index:2}
 .pc.top{z-index:4}
+.pc.drag{z-index:7;transition:none}
+.pc.drag .spr{filter:drop-shadow(0 10px 6px rgba(0,0,0,.35))}
 .spr{width:100%;height:100%;transform-origin:50% 92%}
 .pc.turn .spr{animation:idle 1.8s ease-in-out infinite}
 @keyframes idle{50%{transform:translateY(-3%) scale(1.02,.98)}}

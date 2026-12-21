@@ -8,8 +8,10 @@ Kid-friendly chess for ages 5–10, built for the iPad. Toy army men battle sill
 - 5×5 mini board (Gardner minichess) or the full 8×8 board
 - Gentle Bot with 4 levels (level 1 plays softly and leaves pieces to capture), or pass-and-play with a grown-up, with optional handicaps for the grown-up
 - Army or Monsters for each side, plus a one-tap switch to classic chess pieces
-- Glowing legal moves, a Chomp Zone that shows pieces in danger, unlimited undo and a hint button
-- Six capture animations (swallow-and-burp, stomp, tail-whack, grenade, sword clang, cannon pop), synthesized sound effects and spoken prompts
+- Tap-then-tap or drag-and-drop moves (illegal drops snap back), glowing legal moves, a Chomp Zone that shows pieces in danger (risky squares are striped diamonds, readable without color), unlimited undo and a hint button
+- Games in progress are saved on the device; Home shows **Continue game** after a reload
+- Six capture animations (swallow-and-burp, stomp, tail-whack, grenade, sword clang, cannon pop), synthesized sound effects and spoken prompts in US English
+- Respects the device's Reduce Motion setting
 
 **Lessons** (42 lessons in 12 units)
 - One unit per piece: meet it, practice it, "where can it go?" tap quizzes, a review mixing earlier pieces, and a boss battle
@@ -44,7 +46,11 @@ tests/
   lessons.check.js    every lesson step is solvable, has right/wrong answers, every chomp-all boss can be won,
                       opening lines are legal and never allow a checkmate, tactics have one clearly best move,
                       mate-in-two puzzles have no mate in one, endgames are won by following the hints
-  e2e/                a robot that plays every lesson on the built page (Python Playwright + Chrome)
+  ui.check.js         source checks for past layout/CI bugs (toolbar class clash, deploy signal, speech, motion)
+  e2e/run_lessons.py  a robot that plays every lesson on the built page (Python Playwright + Chrome)
+  e2e/features.py     gate, stats page, practice, jump-ahead, automatic help
+  e2e/phase1.py       toolbar and Play visible on iPad/iPhone sizes, drag-and-drop, Continue game,
+                      intro Next, reduced motion, color-blind marks, speech
 ```
 
 ## Working on it
@@ -52,7 +58,7 @@ tests/
 ```
 npm test          # rules engine + lesson checks (Node only, no install needed)
 npm run build     # writes dist/ and artifact/index.html
-npm run e2e       # plays all 42 lessons in Chrome (needs: pip install playwright)
+npm run e2e       # all browser checks in Chrome (needs: pip install playwright)
 ```
 
 ### Writing a lesson
