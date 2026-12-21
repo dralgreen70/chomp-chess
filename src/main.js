@@ -1,4 +1,15 @@
 const PWA = /*@@PWA_FLAG@@*/false;
+// ====================== NO SURPRISE ZOOM (iPad Safari) ======================
+// Little hands double-tap and rest extra fingers on the screen. Block zooming IN, but always let a pinch
+// zoom OUT, so a page that is already zoomed can never get stuck that way.
+let lastTap = 0;
+document.addEventListener('touchend', e => {
+  const now = Date.now(), quick = now - lastTap < 400; lastTap = now;
+  if (quick && e.cancelable && !(e.target.closest && e.target.closest('button,input,label,a'))) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchmove', e => {
+  if (e.touches.length > 1 && e.scale > 1 && e.cancelable) e.preventDefault();
+}, { passive: false });
 // ====================== BUTTONS ======================
 $('undo').addEventListener('click', () => {
   if (busy || !G.history.length) return;

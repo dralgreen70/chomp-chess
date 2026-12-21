@@ -93,13 +93,16 @@ async def main():
         # mini-games: landing in the Chomp Zone gets swallowed and spat back (and Tap skips it)
         pg = await page()
         await pg.click('#go-minis'); await pg.wait_for_timeout(300)
-        await pg.click('.mcard[data-m="hungry-rook"]'); await pg.wait_for_timeout(1000)
-        spots = lambda: pg.evaluate("[...document.querySelectorAll('.pc')].map(e=>e.style.left+e.style.top).sort().join()")
-        start = await spots()
-        for s in range(36):
-            await pg.mouse.click(*(await c(s))); await pg.wait_for_timeout(60)
-            if await pg.query_selector('.sq.mv'): break
-        z = await pg.evaluate("(()=>{const d=document.querySelector('.sq.mv.risky');return d?+d.dataset.s:null})()")
+        for _ in range(12):  # boards are random: deal until a Chomp Zone square is in reach
+            await pg.click('.mcard[data-m="hungry-rook"]'); await pg.wait_for_timeout(1000)
+            spots = lambda: pg.evaluate("[...document.querySelectorAll('.pc')].map(e=>e.style.left+e.style.top).sort().join()")
+            start = await spots()
+            for s in range(36):
+                await pg.mouse.click(*(await c(s))); await pg.wait_for_timeout(60)
+                if await pg.query_selector('.sq.mv'): break
+            z = await pg.evaluate("(()=>{const d=document.querySelector('.sq.mv.risky');return d?+d.dataset.s:null})()")
+            if z is not None: break
+            await pg.click('#b-home'); await pg.wait_for_timeout(300)
         await pg.mouse.click(*(await c(z))); await pg.wait_for_timeout(1200)
         mid = await pg.evaluate("[...document.querySelectorAll('.bub')].map(b=>b.textContent)")
         await pg.wait_for_timeout(2600)
@@ -110,6 +113,24 @@ async def main():
         ok(await spots() == start, 'Chomp Zone: tapping the board skips the swallow')
         await pg.click('#lp-hint'); await pg.wait_for_timeout(200)
         ok(await pg.evaluate("document.querySelectorAll('.sq.hint').length > 0"), 'Chomp Zone: the game carries on (Hint works)')
+        await pg.context.close()
+
+        # Safari zoom: no double-tap zoom anywhere in a lesson; pinching in is blocked, pinching out is not
+        pg = await page()
+        await pg.click('#go-learn'); await pg.wait_for_timeout(400)
+        await pg.evaluate("document.querySelector('#path button:not([disabled])').click()"); await pg.wait_for_timeout(800)
+        if await on(pg, 'ov-story'): await pg.click('#story-x'); await pg.wait_for_timeout(600)
+        loose = await pg.evaluate("[...document.body.querySelectorAll('*')].filter(e => !['manipulation','none','pinch-zoom'].includes(getComputedStyle(e).touchAction)).length")
+        ok(await on(pg, 'game') and loose == 0, f'zoom: no element in a lesson allows double-tap zoom ({loose} loose)')
+        FIRE = '''(type, sel, n, scale) => { const el = document.querySelector(sel), ts = [];
+          for (let i = 0; i < n; i++) ts.push(new Touch({ identifier: i, target: el, clientX: 10 + i, clientY: 10 }));
+          const e = new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : ts, changedTouches: ts });
+          Object.defineProperty(e, 'scale', { value: scale }); el.dispatchEvent(e); return e.defaultPrevented; }'''
+        fire = lambda t, s, n, k: pg.evaluate(f"({FIRE})('{t}', '{s}', {n}, {k})")
+        ok(await fire('touchmove', '#board', 2, 1.2) and not await fire('touchmove', '#board', 2, .8) and not await fire('touchmove', '#board', 1, 1), 'zoom: pinch in blocked, pinch out and one-finger moves allowed')
+        await pg.wait_for_timeout(500)
+        first = await fire('touchend', '#board', 1, 1); second = await fire('touchend', '#board', 1, 1); btn = await fire('touchend', '#lp-hint', 1, 1)
+        ok(not first and second and not btn, 'zoom: a quick second tap is stopped off the buttons, and buttons still take fast taps')
         await pg.context.close()
 
         ok(not errs, f'no page errors {errs}')

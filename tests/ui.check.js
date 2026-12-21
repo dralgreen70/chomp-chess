@@ -19,5 +19,9 @@ check(/prefers-reduced-motion: reduce/.test(game) && /skipping = !!RM\.matches/.
 // 5. v0.5.1: Play sits in its own tray, never sticky over the options
 check(!/#play\{[^}]*position:\s*sticky/.test(tpl), '#play must not be position:sticky (it covered setup options)');
 check(/<div id="tray">[\s\S]*id="continue"[\s\S]*id="play"[\s\S]*<\/div><\/div>\s*<\/section>/.test(tpl), 'Continue and Play must live in #tray, outside the scrolling options');
+// 6. iPad Safari must not zoom in on a double-tap, and a pinch over the board must still zoom out
+check(/\*,\*::before,\*::after\{touch-action:manipulation\}/.test(tpl), 'every element needs touch-action:manipulation (it is not inherited)');
+check(/#board\{[^}]*touch-action:pinch-zoom/.test(tpl), '#board must allow pinch-zoom so a zoomed page can be zoomed out');
+for (const [, size] of tpl.matchAll(/(?:#who-name|\.pname)\{[^}]*font-size:(\d+)px/g)) check(+size >= 16, 'inputs under 16px make Safari zoom in');
 console.log(bad ? `${bad} UI CHECK FAILURES` : 'UI CHECKS OK');
 process.exitCode = bad ? 1 : 0;
