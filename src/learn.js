@@ -347,10 +347,10 @@ function lessonAfter(m, mover, victim) {
   if (st.type === 'guard') return guardAfter(m, mover);
   if (st.type === 'hungry') {
     G.turn = 'w';
-    if (Engine.attacked(G, m.to, 'b')) return wrongUndo('Chomp Zone! A monster could chomp you there. Find a safe square.');
+    if (Engine.attacked(G, m.to, 'b')) return zoneChomp(m);
     L.moves++; render();
     if (!Quest.monsters(G)) return stepWin();
-    if (!Quest.solveSafe(Engine, G, 8)) { L.wrong++; L.lock = true; say("Oh no, no safe way left! Let's try again."); setTimeout(() => { if (L && L.st === st) startStep(); }, 1600); }
+    if (!Quest.solveSafe(Engine, G, Math.max(8, Quest.monsters(G) + 4))) { L.wrong++; L.lock = true; say("Oh no, no safe way left! Let's try again."); setTimeout(() => { if (L && L.st === st) startStep(); }, 1600); }
     return;
   }
   if (st.type === 'trade') return tradeAfter(m, mover, victim);
@@ -387,6 +387,46 @@ function lessonAfter(m, mover, victim) {
       setTimeout(() => doMove(reply), 500); return;
     }
   }
+}
+// Mini-games: stepping into the Chomp Zone. A monster that guards the square leaps over, swallows the
+// piece, then spits it back where it came from (the move is taken back). Tap to skip, like any battle.
+async function zoneChomp(m) {
+  const me = L; L.wrong++; L.lock = true; busy = true; sel = -1; selMoves = []; renderLP();
+  G.turn = 'b'; const bite = Engine.legal(G).find(x => x.to === m.to); G.turn = 'w';
+  const kid = G.board[m.to], kEl = kid && els.get(kid.id), mon = bite && G.board[bite.from], mEl = mon && els.get(mon.id);
+  say(pick(['Chomp Zone! Gulp! Ptooey! Find a safe square.', 'Uh oh, Chomp Zone! The monster spat you back. Try a safe spot!']));
+  if (kEl && mEl && !RM.matches) {
+    const a = pos(bite.from), b = pos(m.to), f = pos(m.from), s = b.s, cx = b.x + s / 2, cy = b.y + s / 2;
+    const dx = b.x - a.x, dy = b.y - a.y, bx = f.x - b.x, by = f.y - b.y;
+    const W = $('board').clientWidth, top = cy - s * .7 < s * .45 ? cy + s * .75 : cy - s * .7; // keep the words on the board
+    const bxc = Math.min(Math.max(cx, s), W - s);
+    mEl.classList.add('top');
+    bubble('CHOMP ZONE!', bxc, top);
+    SFX.boing();
+    // the monster pops up big, then leaps onto the piece
+    await A(mEl, [tr(0, 0, 'scale(1)'), tr(0, -s * .15, 'scale(1.45)'), tr(0, 0, 'scale(1.25)')], { duration: 360, easing: 'ease-out' });
+    SFX.hop();
+    const leap = A(mEl, [tr(0, 0, 'scale(1.25)'), tr(dx / 2, dy / 2 - s * .5, 'scale(1.45)'), tr(dx, dy, 'scale(1.35)')], { duration: 420, easing: 'ease-in-out' });
+    await wait(250);
+    A(kEl, [{ ...tr(0, 0, 'scale(1)'), opacity: 1 }, { ...tr(0, -s * .1, 'scale(.1)'), opacity: 0 }], { duration: 220, easing: 'ease-in' });
+    await leap;
+    SFX.gulp(); bubble('GULP!', bxc, top);
+    await A(mEl, [tr(dx, dy, 'scale(1.35)'), tr(dx, dy, 'scale(1.65,1.4)'), tr(dx, dy, 'scale(1.2,1.5)'), tr(dx, dy, 'scale(1.55,1.25)'), tr(dx, dy, 'scale(1.35)')], { duration: 620 });
+    // ...and spits it out, tumbling back to where it came from
+    SFX.burp(); bubble('PTOOEY!', bxc, top);
+    A(mEl, [tr(dx, dy, 'scale(1.35) rotate(0)'), tr(dx, dy, 'scale(1.5,1.2) rotate(-10deg)'), tr(dx, dy, 'scale(1.35) rotate(0)')], { duration: 300 });
+    await A(kEl, [{ ...tr(0, 0, 'scale(.2) rotate(0)'), opacity: 1 }, { ...tr(bx / 2, by / 2 - s * .9, 'scale(1.1) rotate(300deg)'), opacity: 1 }, { ...tr(bx, by, 'scale(1) rotate(720deg)'), opacity: 1 }], { duration: 700, easing: 'ease-out' });
+    SFX.boing(); dizzy(f.x + f.s / 2, f.y + f.s * .2, f.s);
+    await A(mEl, [tr(dx, dy, 'scale(1.35)'), tr(dx / 2, dy / 2 - s * .35, 'scale(1.1)'), tr(0, 0, 'scale(1)')], { duration: 420, easing: 'ease-in-out' });
+    await wait(250);
+  } else { SFX.wobble(); const s = $('board').clientWidth; bubble('OOPS!', s / 2, s / 2); await new Promise(r => setTimeout(r, 900)); }
+  skipping = false;
+  if (L !== me) return;
+  Engine.unmake(G); G.turn = 'w';
+  [kEl, mEl].forEach(e => { if (!e) return; e.classList.remove('top'); e.getAnimations().forEach(x => x.cancel()); });
+  $('fx').innerHTML = '';
+  busy = false; L.lock = false; sel = -1; selMoves = []; render();
+  missed();
 }
 function wrongUndo(msg, n = 1) {
   L.wrong++; L.lock = true; SFX.wobble(); say(msg); renderLP();

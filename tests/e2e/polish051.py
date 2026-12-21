@@ -90,6 +90,28 @@ async def main():
         ok(await moves(pg) == 2 and not await on(pg, 'ov-coach'), 'couch: no Coach Dad prompt when the grown-up leaves a piece hanging')
         await pg.context.close()
 
+        # mini-games: landing in the Chomp Zone gets swallowed and spat back (and Tap skips it)
+        pg = await page()
+        await pg.click('#go-minis'); await pg.wait_for_timeout(300)
+        await pg.click('.mcard[data-m="hungry-rook"]'); await pg.wait_for_timeout(1000)
+        spots = lambda: pg.evaluate("[...document.querySelectorAll('.pc')].map(e=>e.style.left+e.style.top).sort().join()")
+        start = await spots()
+        for s in range(36):
+            await pg.mouse.click(*(await c(s))); await pg.wait_for_timeout(60)
+            if await pg.query_selector('.sq.mv'): break
+        z = await pg.evaluate("(()=>{const d=document.querySelector('.sq.mv.risky');return d?+d.dataset.s:null})()")
+        await pg.mouse.click(*(await c(z))); await pg.wait_for_timeout(1200)
+        mid = await pg.evaluate("[...document.querySelectorAll('.bub')].map(b=>b.textContent)")
+        await pg.wait_for_timeout(2600)
+        ok('GULP!' in mid or 'CHOMP ZONE!' in mid, f'Chomp Zone: the monster swallows the piece ({mid})')
+        ok(await spots() == start and await pg.evaluate("[...document.querySelectorAll('.pc')].every(e=>!e.getAnimations().length)"), 'Chomp Zone: spat back to where it started, board unchanged')
+        await pg.mouse.click(*(await c(s))); await pg.wait_for_timeout(100); await pg.mouse.click(*(await c(z))); await pg.wait_for_timeout(400)
+        await pg.mouse.click(*(await c(0))); await pg.wait_for_timeout(300)
+        ok(await spots() == start, 'Chomp Zone: tapping the board skips the swallow')
+        await pg.click('#lp-hint'); await pg.wait_for_timeout(200)
+        ok(await pg.evaluate("document.querySelectorAll('.sq.hint').length > 0"), 'Chomp Zone: the game carries on (Hint works)')
+        await pg.context.close()
+
         ok(not errs, f'no page errors {errs}')
         await b.close()
     print('V0.5.1 CHECKS:', 'ALL PASS' if not fails else f'{fails} FAILED')
