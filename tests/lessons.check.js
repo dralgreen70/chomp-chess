@@ -107,6 +107,26 @@ for (const u of UNITS) for (const L of u.lessons) {
         const ms = Q.mateIn(E, g, 2); if (!ms.length) fail(id, 'no mate in two');
         info = 'keys ' + ms.map(m => Q.moveStr(g, m)).join(' '); break;
       }
+      case 'guard': {
+        const t = Q.sqIndex(g, st.target), p = g.board[t];
+        if (!p || p.c !== 'w') { fail(id, 'target is not a kid piece'); break; }
+        if (!E.attacked(g, t, 'b') || E.attacked(g, t, 'w')) fail(id, 'target must start attacked and unguarded');
+        let ok = 0, no = 0;
+        for (const m of E.legal(g)) { if (m.from === t) continue; E.make(g, m); (E.attacked(g, t, 'w') || !E.attacked(g, t, 'b')) ? ok++ : no++; E.unmake(g); }
+        if (!ok || !no) fail(id, `needs right and wrong moves (right ${ok}, wrong ${no})`);
+        info = `${ok} guarding moves, ${no} others`; break;
+      }
+      case 'trade': {
+        const t = Q.sqIndex(g, st.target), p = g.board[t];
+        if (!p || p.c !== 'b') { fail(id, 'target is not a monster'); break; }
+        const caps = E.legal(g).filter(m => m.to === t), sees = caps.map(m => Q.see(E, g, m));
+        if (!caps.length) fail(id, 'nothing can capture the target');
+        const anyGood = sees.some(v => v > 0);
+        if (anyGood !== !!st.good) fail(id, `good should be ${anyGood}`);
+        if (sees.some(v => v === 0)) fail(id, 'an even trade is confusing here');
+        info = `swords ${Q.attackers(E, g, t, 'w')} shields ${Q.attackers(E, g, t, 'b')} captures ${caps.map((m, i) => Q.moveStr(g, m) + ':' + sees[i]).join(' ')}`;
+        break;
+      }
       default: fail(id, 'unknown type');
     }
     console.log(id.padEnd(26), info);

@@ -47,7 +47,7 @@ async def main():
             for sel in ['#b-home', '#t-classic', '#t-chomp', '#t-sound', '#t-voice']:
                 ok(await visible_and_tappable(pg, sel), f'{name}: {sel} fully visible and tappable in a game')
             await pg.click('#b-home'); await pg.wait_for_timeout(300)
-            await pg.evaluate("localStorage.setItem('chompchess.learn.v1', JSON.stringify({done:{},all:true}))"); await pg.reload(); await pg.wait_for_timeout(300)
+            await pg.evaluate("localStorage.setItem('chompchess.profiles.v1', JSON.stringify({list:[{id:'t',name:'Tester',av:0,track:'big'}],cur:'t'}));localStorage.setItem('chompchess.learn.v1:t', JSON.stringify({done:{},all:true,story:{p:1,r:1,n:1,b:1,q:1,k:1}}))"); await pg.reload(); await pg.wait_for_timeout(300)
             await pg.click('#go-learn'); await pg.wait_for_timeout(300)
             await pg.evaluate("document.querySelector('.node[data-i=\"1\"]').click()"); await pg.wait_for_timeout(500)
             ok(await visible_and_tappable(pg, '#b-home'), f'{name}: Home fully visible and tappable in a lesson')
@@ -60,7 +60,7 @@ async def main():
             await pg.mouse.move(x0, y0); await pg.mouse.down()
             for k in range(1, 9): await pg.mouse.move(x0 + (x1 - x0) * k / 8, y0 + (y1 - y0) * k / 8)
             await pg.mouse.up()
-        saved = lambda: pg.evaluate("JSON.parse(localStorage.getItem('chompchess.game.v1')||'null')")
+        saved = lambda: pg.evaluate("JSON.parse(localStorage.getItem('chompchess.game.v1:'+(JSON.parse(localStorage.getItem('chompchess.profiles.v1'))||{cur:'p1'}).cur)||'null')")
         await pg.click('#play'); await pg.wait_for_timeout(500)
         # 6c: colour-blind marks on risky squares (b3 is attacked by two monster pawns)
         await pg.mouse.click(*(await c(6))); await pg.wait_for_timeout(200)
@@ -91,7 +91,7 @@ async def main():
         ok(back and pawn and len((await saved())['moves']) == before, 'Continue Game restores the same position')
         # 5b: intro Next hidden until a move
         await pg.click('#b-home'); await pg.wait_for_timeout(300)
-        await pg.evaluate("localStorage.setItem('chompchess.learn.v1', JSON.stringify({done:{},all:true}))"); await pg.reload(); await pg.wait_for_timeout(300)
+        await pg.evaluate("localStorage.setItem('chompchess.profiles.v1', JSON.stringify({list:[{id:'t',name:'Tester',av:0,track:'big'}],cur:'t'}));localStorage.setItem('chompchess.learn.v1:t', JSON.stringify({done:{},all:true,story:{p:1,r:1,n:1,b:1,q:1,k:1}}))"); await pg.reload(); await pg.wait_for_timeout(300)
         await pg.click('#go-learn'); await pg.wait_for_timeout(300)
         await pg.evaluate("document.querySelector('.node[data-i=\"0\"]').click()"); await pg.wait_for_timeout(600)
         ok(await pg.evaluate("getComputedStyle(document.getElementById('lp-go')).display === 'none'"), 'intro Next is hidden before the first move')
@@ -101,7 +101,7 @@ async def main():
 
         # 6b: reduced motion makes captures instant and skips confetti
         pg = await page(1180, 820, reduced_motion='reduce')
-        await pg.evaluate("localStorage.setItem('chompchess.learn.v1', JSON.stringify({done:{},all:true}))"); await pg.reload(); await pg.wait_for_timeout(300)
+        await pg.evaluate("localStorage.setItem('chompchess.profiles.v1', JSON.stringify({list:[{id:'t',name:'Tester',av:0,track:'big'}],cur:'t'}));localStorage.setItem('chompchess.learn.v1:t', JSON.stringify({done:{},all:true,story:{p:1,r:1,n:1,b:1,q:1,k:1}}))"); await pg.reload(); await pg.wait_for_timeout(300)
         await pg.click('#go-learn'); await pg.wait_for_timeout(300)
         await pg.evaluate("document.querySelector('.node[data-i=\"1\"]').click()"); await pg.wait_for_timeout(600)
         await pg.mouse.click(*(await c(5))); await pg.wait_for_timeout(100); await pg.mouse.click(*(await c(10))); await pg.wait_for_timeout(250)

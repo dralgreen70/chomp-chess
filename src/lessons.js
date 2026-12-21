@@ -173,6 +173,39 @@ const UNITS = [
     ],
   },
   {
+    id: 'backup', piece: 'buddy', title: "Who's got your back?", color: '#7fd6a8',
+    lessons: [
+      { id: 'backup-guard', title: 'Got your back!', steps: [
+        { type: 'guard', shield: true, map: ['.....', '..r..', '.....', '..N..', 'R....'], target: 'c2',
+          say: 'When a friend stands guard, a piece is protected, and it gets a green shield! The monster wants to chomp your {n}. Do not run away this time. Move another piece so it guards your {n}.' },
+        { type: 'guard', shield: true, map: ['.b...', '.....', '...N.', '.....', 'R.P..'], target: 'd3',
+          say: 'The laser monster is aiming at your {n}! Even a little pawn can guard a friend. Give it a shield.' },
+        { type: 'guard', shield: true, map: ['.....', '.....', '.....', '..B.r', 'K....'], target: 'c2',
+          say: 'Your king can guard friends too! Step it next to your {n} to protect it.' },
+      ] },
+      { id: 'backup-trade', title: 'Good trade?', steps: [
+        { type: 'trade', shield: true, map: ['.....', '.....', '..p..', '.....', '..R..'], target: 'c3', good: true,
+          say: 'Before you chomp, count! Your pieces that can reach the monster are swords. Monsters guarding it are shields. No shields? Free snack! Chomp it, or tap Leave it.' },
+        { type: 'trade', shield: true, map: ['.p...', '..p..', '.....', '.....', '..R..'], target: 'c4', good: false,
+          say: 'This monster has a guard! If you chomp it, your {n} gets chomped back. Is that a good trade? If not, tap Leave it.' },
+        { type: 'trade', shield: true, map: ['.....', '...p.', '..n..', '.P...', '..R..'], target: 'c3', good: true,
+          say: 'Two of your pieces can chomp the knight, and one monster guards it. Chomp with your smallest piece, so you lose less!' },
+      ] },
+      { id: 'backup-review', title: 'Review', review: true, steps: [
+        { type: 'guard', shield: true, map: ['r....', '.....', '.....', 'B...N', '..K..'], target: 'a2',
+          say: 'The monster rook is aiming at your {n}. Bring a friend to guard it!' },
+        { type: 'trade', shield: true, map: ['..n..', '.....', '...p.', '.....', '...Q.'], target: 'd3', good: false,
+          say: 'Count the swords and shields. Should your {n} chomp this one?' },
+        { type: 'trade', shield: true, map: ['.....', '.....', '..r..', '.....', 'B.N..'], target: 'c3', good: true,
+          say: 'A big monster with no guards! What should you do?' },
+      ] },
+      { id: 'backup-boss', title: 'Team defense', boss: true, steps: [
+        { type: 'battle', goal: 'chompAll', level: 2, chomp: true, shield: true, map: ['..n..', 'p...p', '.....', '.....', 'R.N..'],
+          say: 'Boss battle! Chomp every monster, and keep your team guarded. Green shields mean protected!' },
+      ] },
+    ],
+  },
+  {
     id: 'mate', piece: 'crown', title: 'Checkmate', color: '#4cb8ff',
     lessons: [
       { id: 'mate-1', title: 'Check!', steps: [
@@ -191,7 +224,7 @@ const UNITS = [
     ],
   },
   {
-    id: 'special', piece: 'special', title: 'Special moves', color: '#9fd8ff',
+    id: 'special', track: 'big', piece: 'special', title: 'Special moves', color: '#9fd8ff',
     lessons: [
       { id: 'special-castle', title: 'Castle!', steps: [
         { type: 'line', piece: 'k', fen: 'r3k2r/pppq1ppp/2npbn2/2b1p3/2B1P3/2NPBN2/PPPQ1PPP/R3K2R w KQkq - 0 1',
@@ -224,7 +257,7 @@ const UNITS = [
     ],
   },
   {
-    id: 'opening', piece: 'book', title: 'Openings', color: '#ffcf5c',
+    id: 'opening', track: 'big', piece: 'book', title: 'Openings', color: '#ffcf5c',
     lessons: [
       { id: 'open-center', title: 'Grab the middle', steps: [
         { type: 'line', piece: 'p', start: true, line: [{ ok: ['e2e4', 'd2d4'], no: 'Push one of the two middle pawns, the ones in front of the king and queen, two steps!' }],
@@ -286,7 +319,7 @@ const UNITS = [
     ],
   },
   {
-    id: 'tactics', piece: 'bolt', title: 'Tricks', color: '#ff9fb3',
+    id: 'tactics', track: 'big', piece: 'bolt', title: 'Tricks', color: '#ff9fb3',
     lessons: [
       { id: 'tac-fork', title: 'Fork!', steps: [
         { type: 'best', plies: 2, map: ['r...k...', '........', '........', '...N....', '........', '........', '........', '.......K'],
@@ -313,7 +346,7 @@ const UNITS = [
     ],
   },
   {
-    id: 'endgame', piece: 'goal', title: 'Endgames', color: '#c6e48b',
+    id: 'endgame', track: 'big', piece: 'goal', title: 'Endgames', color: '#c6e48b',
     lessons: [
       { id: 'end-queen', title: 'Queen checkmate', boss: true, steps: [
         { type: 'battle', goal: 'mate', level: 4, map: ['.....', '..k..', '.....', '.Q...', 'K....'], piece: 'q',

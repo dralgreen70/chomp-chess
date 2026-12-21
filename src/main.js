@@ -18,7 +18,7 @@ $('hint').addEventListener('click', () => {
     render();
   }, 30);
 });
-$('b-home').addEventListener('click', () => { SFX.select(); if (mode === 'lesson') showLearn(); else show('home'); snap(); });
+$('b-home').addEventListener('click', () => { SFX.select(); if (mode === 'lesson' && L && L.l.mini) showMinis(); else if (mode === 'lesson') showLearn(); else show('home'); snap(); });
 $('continue').addEventListener('click', () => { ac(); continueGame(); });
 $('e-home').addEventListener('click', () => { show('home'); snap(); });
 $('e-again').addEventListener('click', () => startGame());
@@ -35,6 +35,7 @@ function restore(d) {
   if (!d || !d.S) return;
   Object.assign(S, d.S);
   if (d.mode === 'lesson' && d.li != null && d.li >= 0 && ORDER[d.li]) startLesson(d.li);
+  else if (d.screen === 'minis') showMinis();
   else if (d.screen === 'learn' || d.screen === 'grown' || d.mode === 'lesson') showLearn();
   else if (d.screen === 'game' && d.moves) startGame(d.moves); else if (screen === 'home') drawHome();
 }

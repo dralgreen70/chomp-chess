@@ -1,17 +1,44 @@
 // ====================== LEARN: lesson path, lesson player, practice, grown-up stats ======================
 const UNITS = /*@@LESSONS@@*/[];
-const ORDER = [];
-UNITS.forEach((u, ui) => u.lessons.forEach(l => {
-  ORDER.push({ u, l });
-  l.steps.forEach((st, k) => { st.key = l.id + '#' + (k + 1); st.lid = l.id; st.ui = ui; });
-}));
-const LKEY = 'chompchess.learn.v1';
-const PROG = Object.assign({ done: {}, all: false }, (() => { try { return JSON.parse(localStorage.getItem(LKEY)) || {}; } catch (e) { return {}; } })());
-PROG.ls = PROG.ls || {}; PROG.ss = PROG.ss || {}; PROG.games = PROG.games || []; PROG.prac = PROG.prac || { n: 0, last: 0 };
-const saveProg = () => { try { localStorage.setItem(LKEY, JSON.stringify(PROG)); } catch (e) {} };
+UNITS.forEach((u, ui) => u.lessons.forEach(l => l.steps.forEach((st, k) => { st.key = l.id + '#' + (k + 1); st.lid = l.id; st.ui = ui; })));
+
+// ---------- kid profiles: each keeps its own progress, stats, prizes and saved game ----------
+const PKEY = 'chompchess.profiles.v1', LEGACY = 'chompchess.learn.v1';
+const lget = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const lset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let PROFILES = lget(PKEY);
+if (!PROFILES || !Array.isArray(PROFILES.list) || !PROFILES.list.length) {
+  // first run, or an install from before profiles: earlier progress becomes Player 1 on the full path
+  const legacy = lget(LEGACY);
+  PROFILES = { list: [{ id: 'p1', name: 'Player 1', av: 0, track: legacy ? 'big' : 'little' }], cur: 'p1' };
+  if (legacy) { lset(LEGACY + ':p1', legacy); try { localStorage.removeItem(LEGACY); } catch (e) {} }
+  try { const g = localStorage.getItem('chompchess.game.v1'); if (g) { localStorage.setItem('chompchess.game.v1:p1', g); localStorage.removeItem('chompchess.game.v1'); } } catch (e) {}
+  lset(PKEY, PROFILES);
+}
+const curProfile = () => PROFILES.list.find(p => p.id === PROFILES.cur) || PROFILES.list[0];
+const progKey = () => LEGACY + ':' + curProfile().id;
+const saveProfiles = () => lset(PKEY, PROFILES);
+let PROG = null, ORDER = [];
+function loadProg() {
+  PROG = Object.assign({ done: {}, all: false }, lget(progKey()) || {});
+  PROG.ls = PROG.ls || {}; PROG.ss = PROG.ss || {}; PROG.games = PROG.games || []; PROG.prac = PROG.prac || { n: 0, last: 0 };
+  PROG.mini = PROG.mini || {}; PROG.story = PROG.story || {}; PROG.prize = PROG.prize || { skin: '', caps: {} }; PROG.seen = PROG.seen || 0;
+}
+const saveProg = () => lset(progKey(), PROG);
+// Age tracks: Little (5-6) stops after checkmate and the mini-games; Big (7-10) adds special moves, openings, tricks, endgames.
+const visUnits = () => UNITS.filter(u => curProfile().track === 'big' || u.track !== 'big');
+function buildOrder() { ORDER = []; visUnits().forEach(u => u.lessons.forEach(l => ORDER.push({ u, l }))); }
+function switchProfile(id) { leaveLesson(); PROFILES.cur = id; saveProfiles(); loadProg(); buildOrder(); }
+loadProg(); buildOrder();
 const unlocked = i => PROG.all || i === 0 || PROG.done[ORDER[i - 1].l.id] != null;
 const currentIdx = () => { const i = ORDER.findIndex(o => PROG.done[o.l.id] == null); return i < 0 ? ORDER.length - 1 : i; };
-function totalStars() { return Object.keys(PROG.done).reduce((a, k) => a + (PROG.done[k] || 0), 0); }
+// Stars unlock prizes: piece skins and bonus capture animations
+const PRIZES = [
+  { id: 'gold', kind: 'skin', stars: 6 }, { id: 'disco', kind: 'cap', stars: 15 }, { id: 'rainbow', kind: 'skin', stars: 25 },
+  { id: 'rocket', kind: 'cap', stars: 35 }, { id: 'night', kind: 'skin', stars: 50 }, { id: 'party', kind: 'cap', stars: 70 },
+];
+const prizeOpen = p => totalStars() >= p.stars;
+function totalStars() { const sum = o => Object.keys(o).reduce((a, k) => a + (o[k] || 0), 0); return sum(PROG.done) + sum(PROG.mini); }
 // A locked boss can be tried early ("jump ahead") when it closes the unit the kid is working in now.
 function jumpable(i) {
   if (unlocked(i) || !ORDER[i].l.boss) return false;
@@ -28,6 +55,8 @@ const UICON = {
   book: `<svg viewBox="0 0 100 100" stroke="${K}" stroke-width="4" stroke-linejoin="round"><path d="M10 24q20-10 40 4v58q-20-12-40-4z" fill="#fff"/><path d="M90 24q-20-10-40 4v58q20-12 40-4z" fill="#ffe9a8"/><path d="M20 38q12-4 22 2M20 52q12-4 22 2M58 40q10-6 22-2M58 54q10-6 22-2" fill="none" stroke-width="3"/></svg>`,
   bolt: `<svg viewBox="0 0 100 100" stroke="${K}" stroke-width="4" stroke-linejoin="round"><path d="M58 6L18 56h26l-8 38 44-54H54z" fill="#ffd23f"/></svg>`,
   goal: `<svg viewBox="0 0 100 100" stroke="${K}" stroke-width="4" stroke-linejoin="round"><path d="M26 92V8" fill="none"/><path d="M28 10h50l-12 16 12 16H28z" fill="#45c35e"/><path d="M36 18h8v8h-8zM52 18h8v8h-8zM44 26h8v8h-8z" fill="#fff" stroke="none"/><ellipse cx="26" cy="92" rx="16" ry="5" fill="rgba(0,0,0,.2)" stroke="none"/></svg>`,
+  buddy: `<svg viewBox="0 0 100 100" stroke="${K}" stroke-width="4" stroke-linejoin="round"><path d="M34 14l24 9v18c0 16-10 27-24 33C20 68 10 57 10 41V23z" fill="#7fd6a8"/><path d="M66 26l24 9v18c0 16-10 27-24 33-14-6-24-17-24-33V35z" fill="#45c35e"/><path d="M56 56l8 8 14-16" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/></svg>`,
+  sword: `<svg viewBox="0 0 40 40" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"><path d="M30 4l6 0 0 6-17 17-6-6z" fill="#dfe6f0"/><path d="M9 21l10 10M13 27l-7 7" fill="none" stroke-linecap="round" stroke-width="4"/></svg>`,
   skip: `<svg viewBox="0 0 40 40" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"><circle cx="20" cy="20" r="17" fill="#45c35e"/><path d="M12 12l9 8-9 8zM21 12l9 8-9 8z" fill="#fff"/></svg>`,
 };
 const LOCK = `<svg viewBox="0 0 60 60" stroke="${K}" stroke-width="3.5" stroke-linejoin="round"><path d="M18 27v-7a12 12 0 0 1 24 0v7" fill="none"/><rect x="12" y="26" width="36" height="26" rx="6" fill="#9aa3b5"/><circle cx="30" cy="38" r="4" fill="${K}"/></svg>`;
@@ -37,6 +66,7 @@ const ITEM = {
   flag: `<svg viewBox="0 0 40 40" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"><path d="M12 36V5" fill="none"/><path d="M13 6h20l-5 7 5 7H13z" fill="#ff5a4e"/><ellipse cx="12" cy="36" rx="7" ry="2.5" fill="rgba(0,0,0,.2)" stroke="none"/></svg>`,
 };
 const unitArt = u => UICON[u.piece] || svgPiece(themeOf('w'), u.piece, 'w');
+const FOOT = `<svg viewBox="0 0 40 40" fill="#7a5230"><ellipse cx="13" cy="24" rx="6" ry="9"/><ellipse cx="27" cy="14" rx="6" ry="9"/><circle cx="9" cy="12" r="2.5"/><circle cx="14" cy="10" r="2.5"/><circle cx="31" cy="30" r="2.5"/><circle cx="26" cy="32" r="2.5"/></svg>`;
 const lessonArt = (l, u) => l.boss ? svgPiece(themeOf('b'), 'k', 'b') : l.review ? UICON.review : unitArt(u);
 
 // ---------- stats ----------
@@ -52,7 +82,7 @@ function logStep(won) {
 }
 function leaveLesson() { if (mode === 'lesson' && L) logStep(false); }
 function logGame(st) {
-  PROG.games.unshift({ t: Date.now(), board: S.board, opp: S.opp, level: S.level, hcap: S.hcap, res: st.result === 'mate' ? (st.winner === KID ? 'win' : 'loss') : 'draw', n: G.history.length });
+  PROG.games.unshift({ t: Date.now(), board: S.board, opp: S.opp, level: S.level, hcap: S.hcap, side: kidSide(), res: st.result === 'mate' ? (st.winner === kidSide() ? 'win' : 'loss') : 'draw', n: G.history.length });
   PROG.games.length = Math.min(PROG.games.length, 30); saveProg();
 }
 
@@ -63,9 +93,9 @@ function drawPath() {
   $('l-prac').disabled = !Object.keys(PROG.done).length;
   const cur = currentIdx();
   let h = '', k = 0;
-  UNITS.forEach(u => {
+  visUnits().forEach(u => {
     const got = u.lessons.reduce((a, l) => a + (PROG.done[l.id] || 0), 0);
-    h += `<div class="unit" style="--uc:${u.color}"><div class="uhead"><div class="uart">${unitArt(u)}</div><div><h2>${u.title}</h2><div class="ust">${STARSVG(true)} ${got} / ${u.lessons.length * 3}</div></div></div><div class="nodes">`;
+    h += `<div class="unit" style="--uc:${u.color}"><div class="uhead"><div class="uart">${unitArt(u)}</div><div><h2>${u.title}</h2><div class="ust">${STARSVG(true)} ${got} / ${u.lessons.length * 3}</div></div>${STORIES[u.piece] && PROG.story[u.piece] ? `<button class="storyb" data-story="${u.piece}" aria-label="Story time">${UICON.book}</button>` : ''}</div><div class="nodes">`;
     u.lessons.forEach(l => {
       const i = ORDER.findIndex(o => o.l === l), open = unlocked(i), st = PROG.done[l.id], jump = jumpable(i);
       const off = [0, 70, 100, 70, 0, -70, -100, -70][k++ % 8];
@@ -73,11 +103,14 @@ function drawPath() {
     });
     h += '</div></div>';
   });
+  if (curProfile().track !== 'big') h += `<div class="unit bigkid"><div class="uhead"><div class="uart">${LOCK}</div><div><h2>Big kid lessons</h2><div class="ust">Special moves, openings, tricks and endgames. A grown-up can switch to ages 7–10 in Grown-ups.</div></div></div></div>`;
   $('path').innerHTML = h;
+  drawWho();
   const c = document.querySelector('.node.cur');
   if (c && c.scrollIntoView) setTimeout(() => { try { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { c.scrollIntoView(); } }, 80);
 }
 $('path').addEventListener('click', e => {
+  const sb = e.target.closest('.storyb'); if (sb) { ac(); showStory(sb.dataset.story); return; }
   const b = e.target.closest('.node'); if (!b) return; ac();
   const i = +b.dataset.i;
   if (jumpable(i)) { SFX.select(); say('Jump ahead! Beat this boss to skip the lessons before it.'); return startLesson(i, true); }
@@ -120,8 +153,9 @@ function startPractice() {
 }
 
 // ---------- lesson player ----------
-function startLesson(i, jump) {
-  const l = ORDER[i].l;
+function startLesson(i, jump, noStory) {
+  const l = ORDER[i].l, su = ORDER[i].u;
+  if (!noStory && STORIES[su.piece] && !PROG.story[su.piece] && su.lessons[0] === l) return showStory(su.piece, () => startLesson(i, jump, true));
   // a kid who aced the last two lessons gets shorter warm-ups
   const prev = ORDER.slice(0, i).filter(o => PROG.done[o.l.id] != null).slice(-2);
   const pro = prev.length === 2 && prev.every(o => PROG.done[o.l.id] === 3);
@@ -163,6 +197,14 @@ function startStep() {
   if (st.type === 'intro') { sel = whites[0]; selMoves = Engine.legal(G, sel); }
   Object.assign(L, { ply: 0, phase: 1, okSet: null, kidMoves: 0, castled: false });
   if (st.type === 'best') L.okSet = bestSet(st.depth || 3);
+  if (st.type === 'guard') { L.protect = Quest.sqIndex(G, st.target); L.targetId = G.board[L.protect].id; }
+  else L.protect = -1;
+  if (st.type === 'trade') {
+    L.target = Quest.sqIndex(G, st.target);
+    const caps = Engine.legal(G).filter(m => m.to === L.target);
+    L.okSet = new Set(caps.filter(m => Quest.see(Engine, G, m) > 0).map(m => Quest.moveStr(G, m)));
+    L.swords = Quest.attackers(Engine, G, L.target, 'w'); L.shields = Quest.attackers(Engine, G, L.target, 'b');
+  }
   if (st.type === 'mate2') L.okSet = new Set(Quest.mateIn(Engine, G, 2).map(m => Quest.moveStr(G, m)));
   render();
   speakStep();
@@ -221,6 +263,27 @@ function mate2After(m, mover) {
   }
   return Engine.status(G).result === 'mate' ? stepWin(true) : wrongUndo('Not checkmate yet! Look again.');
 }
+// ---- who's got your back: guard a friend, and good or bad trades ----
+function guardAfter(m, mover) {
+  if (mover.id === L.targetId) return wrongUndo('Do not run away this time! Bring a friend to guard it.');
+  const t = G.board.findIndex(p => p && p.id === L.targetId);
+  if (t >= 0 && (Engine.attacked(G, t, 'w') || !Engine.attacked(G, t, 'b'))) return stepWin();
+  return wrongUndo('Not guarded yet. Which piece can reach the square of your friend?');
+}
+function tradeAfter(m, mover, victim) {
+  if (!victim || m.to !== L.target) return wrongUndo('Decide about the monster with the red ring: chomp it, or tap Leave it.');
+  if (L.okSet.has(Quest.moveStr(G, m))) return stepWin();
+  const caps = Engine.legal(G).filter(x => x.to === m.to).sort((a, b) => Engine.VAL[G.board[a.from].t] - Engine.VAL[G.board[b.from].t]);
+  L.punish = true; L.lock = true; say('Uh oh!');
+  L.punishMsg = L.okSet.size ? 'It got chomped back! Use your smallest piece to chomp.' : 'It got chomped back! That was a bad trade. Next time, tap Leave it.';
+  setTimeout(() => doMove(caps[0]), 500);
+}
+function leaveIt() {
+  if (!L || L.lock || busy || L.st.type !== 'trade') return;
+  if (L.okSet.size) { L.wrong++; SFX.wobble(); say('That was a good one to chomp! Count again: the swords win.'); renderLP(); missed(); return; }
+  say('Smart! Leaving it was right.'); stepWin();
+}
+$('lp-skip').addEventListener('click', leaveIt);
 // ---- opening challenge: center pawn, three pieces out, castle ----
 function openingState() {
   const b = G.board, at = s => b[s];
@@ -276,11 +339,21 @@ function quizWrong(sq) {
 function collectDone() { return !Object.keys(L.items).length && L.caps >= L.need; }
 function lessonAfter(m, mover, victim) {
   const st = L.st;
-  if (L.punish) { L.punish = false; return wrongUndo('Uh oh! It got chomped back. Find the safe snack!', 2); }
+  if (L.punish) { L.punish = false; return wrongUndo(L.punishMsg || 'Uh oh! It got chomped back. Find the safe snack!', 2); }
   if (st.type === 'battle') return battleAfter(m, mover);
   if (st.type === 'line') return lineAfter(m, mover);
   if (st.type === 'best') return bestAfter(m, mover);
   if (st.type === 'mate2') return mate2After(m, mover);
+  if (st.type === 'guard') return guardAfter(m, mover);
+  if (st.type === 'hungry') {
+    G.turn = 'w';
+    if (Engine.attacked(G, m.to, 'b')) return wrongUndo('Chomp Zone! A monster could chomp you there. Find a safe square.');
+    L.moves++; render();
+    if (!Quest.monsters(G)) return stepWin();
+    if (!Quest.solveSafe(Engine, G, 8)) { L.wrong++; L.lock = true; say("Oh no, no safe way left! Let's try again."); setTimeout(() => { if (L && L.st === st) startStep(); }, 1600); }
+    return;
+  }
+  if (st.type === 'trade') return tradeAfter(m, mover, victim);
   if (victim) L.caps++;
   switch (st.type) {
     case 'intro':
@@ -310,7 +383,7 @@ function lessonAfter(m, mover, victim) {
       if (!victim) return wrongUndo('Chomp a monster! Pick the safe one.');
       if (!Engine.attacked(G, m.to, 'b')) return stepWin();
       const reply = Engine.legal(G).find(x => x.to === m.to);
-      L.punish = true; L.lock = true; say('Uh oh!');
+      L.punish = true; L.punishMsg = ''; L.lock = true; say('Uh oh!');
       setTimeout(() => doMove(reply), 500); return;
     }
   }
@@ -358,7 +431,7 @@ function battleLose(msg) {
 }
 function stepWin(isMate) {
   const st = L.st, me = L; L.lock = true;
-  if ((st.type === 'collect' || st.type === 'chomp') && st.par && L.moves > st.par + 1) L.wrong++;
+  if ((st.type === 'collect' || st.type === 'chomp' || st.type === 'hungry') && st.par && L.moves > st.par + 1) L.wrong++;
   L.oops += L.wrong + (L.hints ? 1 : 0);
   logStep(true);
   SFX.win();
@@ -369,9 +442,13 @@ function stepWin(isMate) {
   setTimeout(() => { if (L !== me) return; if (L.idx < L.l.steps.length) startStep(); else finishLesson(); }, 2000);
 }
 function finishLesson() {
-  const stars = L.oops === 0 ? 3 : L.oops <= 2 ? 2 : 1;
+  const stars = L.oops === 0 ? 3 : L.oops <= 2 ? 2 : 1, starsBefore = totalStars();
   let nxt = -1, line = `You did it! ${stars} star${stars > 1 ? 's' : ''}!`;
-  if (L.l.practice) {
+  if (L.l.mini) {
+    PROG.mini[L.l.mini] = Math.max(PROG.mini[L.l.mini] || 0, stars); lstat(L.statId).done++;
+    $('d-t').textContent = 'Great game!'; $('d-art').innerHTML = svgPiece(themeOf('w'), L.u.piece, 'w');
+    line = `Great game! ${stars} star${stars > 1 ? 's' : ''}!`;
+  } else if (L.l.practice) {
     PROG.prac.n++; PROG.prac.last = Date.now(); lstat('practice').done++;
     $('d-t').textContent = 'Practice done!'; $('d-art').innerHTML = UICON.dumbbell;
     line = `Great practice! ${stars} star${stars > 1 ? 's' : ''}!`;
@@ -390,7 +467,7 @@ function finishLesson() {
     }
     if (nxt < 0) line += ' You finished every lesson! You are a chess champion!';
   }
-  saveProg();
+  saveProg(); prizeCheck(starsBefore);
   L.nextIdx = nxt;
   $('d-stars').innerHTML = [1, 2, 3].map(n => STARSVG(n <= stars)).join('');
   $('d-next').style.display = nxt >= 0 ? '' : 'none';
@@ -400,8 +477,8 @@ function finishLesson() {
   snap();
 }
 $('d-next').addEventListener('click', () => { if (L && L.nextIdx >= 0) startLesson(L.nextIdx); });
-$('d-again').addEventListener('click', () => { if (!L) return; if (L.l.practice) startPractice(); else startLesson(L.i); });
-$('d-map').addEventListener('click', () => showLearn());
+$('d-again').addEventListener('click', () => { if (!L) return; if (L.l.mini) startMini(L.l.mini); else if (L.l.practice) startPractice(); else startLesson(L.i, false, true); });
+$('d-map').addEventListener('click', () => { if (L && L.l.mini) showMinis(); else showLearn(); });
 
 // ---------- lesson panel ----------
 function renderLP() {
@@ -418,6 +495,7 @@ function renderLP() {
     case 'collect': case 'chomp':
       if (items.length) g += gi(items.includes('flag') ? ITEM.flag : ITEM.star, items.length);
       if (L.need) g += gi(monster(), Math.max(0, L.need - L.caps));
+      if (st.hop) g += gi(FOOT, Math.max(0, st.par - L.moves));
       break;
     case 'quiz': g = gi(svgPiece(themeOf('w'), G.board[L.qsq].t, 'w')) + gi(`<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="rgba(98,210,111,.55)" stroke="#2fa84f" stroke-width="4"/></svg>`, `${L.found.size}/${L.answers.size}`); break;
     case 'pick': g = gi(monster()) + gi('', '?'); break;
@@ -429,6 +507,9 @@ function renderLP() {
       g = gi(UICON.book) + gi(svgPiece(themeOf('w'), 'p', 'w'), left); break;
     }
     case 'best': g = gi(UICON.bolt) + gi('', L.phase === 2 ? '2' : '1'); break;
+    case 'hungry': g = gi(svgPiece(themeOf('w'), st.piece, 'w')) + gi(svgPiece(themeOf('b'), 'p', 'b'), Quest.monsters(G)) + gi(FOOT, Math.max(0, st.par - L.moves)); break;
+    case 'guard': { const p = G.board.find(p => p && p.id === L.targetId); g = (p ? gi(svgPiece(themeOf('w'), p.t, 'w')) : '') + gi(UICON.buddy); break; }
+    case 'trade': g = gi(svgPiece(themeOf('b'), (G.board[L.target] || { t: 'p' }).t, 'b')) + gi(UICON.sword, L.swords) + gi(UICON.shield, L.shields); break;
     case 'mate2': g = gi(svgPiece(themeOf('b'), 'k', 'b')) + gi(UICON.crown, L.phase === 2 ? 1 : 2); break;
     case 'battle':
       if (st.goal === 'opening') {
@@ -443,6 +524,7 @@ function renderLP() {
   }
   $('lp-goal').innerHTML = g;
   $('lp-stuck').style.display = st.type === 'quiz' ? '' : 'none';
+  $('lp-skip').style.display = st.type === 'trade' ? '' : 'none';
   $('lp-go').style.display = st.type === 'intro' && L.moves >= 1 ? '' : 'none'; // no skipping before trying it
   $('lp-hint').disabled = L.lock || G.turn !== 'w';
 }
@@ -475,6 +557,12 @@ function showHint(auto) {
   else if (st.type === 'best') { const sc = Engine.scoreMoves(G, st.depth || 3); m = sc.length ? sc[0].m : null; }
   else if (st.type === 'mate2') { const ms = Quest.mateIn(Engine, G, L.phase === 2 ? 1 : 2); m = ms[0] || null; }
   else if (st.type === 'battle' && st.goal === 'opening') m = openingHint();
+  else if (st.type === 'hungry') { const sol = Quest.solveSafe(Engine, G, 8); m = sol && sol[0]; }
+  else if (st.type === 'battle' && st.goal === 'promote') m = Quest.winningMove(Engine, G, 'promote', 9) || Engine.hint(G);
+  else if (st.type === 'trade') {
+    if (!L.okSet.size) { const b = $('lp-skip'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); say(lead + 'This one is guarded. Tap Leave it!'); return; }
+    m = Engine.legal(G).find(x => L.okSet.has(Quest.moveStr(G, x)));
+  }
   else if (st.type === 'battle' && st.goal === 'mate') m = Quest.mateIn(Engine, G, 1)[0] || (G.board.filter(Boolean).length <= 5 && Quest.mateIn(Engine, G, 2)[0]) || Quest.squeezeHint(Engine, G);
   else if (st.type === 'collect' || st.type === 'chomp') { const sol = Quest.solve(Engine, G, Object.keys(L.items).map(Number), Math.max(0, L.need - L.caps), 8); m = sol && sol[0]; }
   else if (st.type === 'battle') m = (st.goal === 'chompAll' && Quest.winningMove(Engine, G, st.goal, 9)) || Engine.hint(G);
@@ -489,6 +577,7 @@ function goodFor(st, m) {
   else if (st.type === 'escape') ok = true;
   else if (st.type === 'safe') ok = mover.id === L.threatId && !Engine.attacked(G, m.to, 'b');
   else if (st.type === 'safecap') ok = !!m.captured && !Engine.attacked(G, m.to, 'b');
+  else if (st.type === 'guard') { const t = G.board.findIndex(p => p && p.id === L.targetId); ok = mover.id !== L.targetId && t >= 0 && (Engine.attacked(G, t, 'w') || !Engine.attacked(G, t, 'b')); }
   Engine.unmake(G); return ok;
 }
 
@@ -504,7 +593,7 @@ $('gate-btn').addEventListener('pointerdown', gateDown);
 for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('gate-btn').addEventListener(ev, gateUp);
 $('gate-x').addEventListener('click', () => { gateUp(); $('ov-gate').classList.remove('on'); });
 
-const TYPE_WORD = { intro: 'Meet the piece', collect: 'Collect stars', chomp: 'Chomp monsters', quiz: 'Where can it go?', pick: 'Which piece can chomp?', check: 'Give check', mate: 'Checkmate in one', escape: 'Escape check', safe: 'Run to safety', safecap: 'Safe capture', battle: 'Boss battle', line: 'Opening moves', best: 'Find the best move', mate2: 'Checkmate in two' };
+const TYPE_WORD = { intro: 'Meet the piece', collect: 'Collect stars', chomp: 'Chomp monsters', quiz: 'Where can it go?', pick: 'Which piece can chomp?', check: 'Give check', mate: 'Checkmate in one', escape: 'Escape check', safe: 'Run to safety', safecap: 'Safe capture', guard: 'Guard a friend', trade: 'Good trade or bad trade?', hungry: 'Hungry piece (mini-game)', battle: 'Boss battle', line: 'Opening moves', best: 'Find the best move', mate2: 'Checkmate in two' };
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mins = ms => ms < 60000 ? Math.round(ms / 1000) + ' s' : Math.round(ms / 60000) + ' min';
 const day = t => { if (!t) return '–'; const d = new Date(t); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
@@ -527,7 +616,7 @@ function drawGrown() {
 
   // piece mastery: accuracy on "where can it go?" taps, per unit
   h += `<h3>How well each piece is known</h3><div class="glist">`;
-  for (const u of UNITS) {
+  for (const u of visUnits()) {
     let good = 0, bad = 0, tries = 0;
     for (const l of u.lessons) for (const st of l.steps) { const s = PROG.ss[st.key]; if (!s) continue; tries += s.tries; good += s.good; if (st.type === 'quiz' || st.type === 'pick') bad += s.wrong; }
     const pct = good + bad ? Math.round(100 * good / (good + bad)) : null;
@@ -555,6 +644,7 @@ function drawGrown() {
     <button class="btn" id="g-reset">Reset all progress</button>
   </div><p class="gnote" id="g-msg"></p>`;
   $('gbody').innerHTML = h;
+  drawPlayers();
 }
 $('gbody').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;

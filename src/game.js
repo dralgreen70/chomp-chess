@@ -51,21 +51,22 @@ const HAT = {
   crown: `<svg viewBox="0 0 60 40" stroke="${K}" stroke-width="3" stroke-linejoin="round"><path d="M6 36V8l12 12 12-16 12 16 12-12v28z" fill="#ffd23f"/><circle cx="30" cy="25" r="4" fill="#ff5a4e"/></svg>`,
 };
 const GRENADE = `<svg viewBox="0 0 40 40" stroke="${K}" stroke-width="2.5"><ellipse cx="20" cy="24" rx="12" ry="14" fill="#4f8a32"/><path d="M12 20h16M12 28h16M20 10v28" stroke="#2f5a1c" stroke-width="2"/><rect x="15" y="4" width="10" height="7" rx="2" fill="#888"/><circle cx="29" cy="6" r="4" fill="none"/></svg>`;
+const SHIELD = `<svg class="shld" viewBox="0 0 40 40" stroke="#2a2233" stroke-width="2.5" stroke-linejoin="round"><path d="M20 3l14 5v11c0 9-6 15-14 18C12 34 6 28 6 19V8z" fill="#45c35e"/><path d="M13 20l5 5 9-10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>`;
 const TEETH = `<svg class="teeth" viewBox="0 0 40 40" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"><path d="M3 8h34v12H3z" fill="#ff3b3b"/><path d="M6 20l4 8 4-8 4 8 4-8 4 8 4-8 4 8 2-8" fill="#fff"/><path d="M3 32h34" /></svg>`;
 
 // ====================== STATE ======================
 const LS = 'chompchess.v1';
-const S = Object.assign({ board: 'mini', opp: 'bot', level: 1, hcap: 'none', teamW: 'army', teamB: 'monster', classic: false, chomp: true, sound: true, voice: true },
+const S = Object.assign({ board: 'mini', opp: 'bot', level: 1, hcap: 'none', teamW: 'army', teamB: 'monster', classic: false, chomp: true, sound: true, voice: true, side: 'w', turn: 'off', coach: true },
   (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} };
 let mode = 'game', L = null;
 let G = null, screen = 'home', sel = -1, selMoves = [], hintMv = null, busy = false, thinking = false, botTimer = null, over = null, taught = new Set();
-const KID = 'w';
+const kidSide = () => S.side || 'w';
 const $ = id => document.getElementById(id);
 const els = new Map();
 const teamOf = c => (c === 'w' ? S.teamW : S.teamB);
 const themeOf = c => (S.classic ? 'classic' : teamOf(c));
-const isBot = c => c === 'b' && (mode === 'lesson' ? !!(L && L.st && L.st.type === 'battle') : S.opp === 'bot');
+const isBot = c => (mode === 'lesson' ? c === 'b' && !!(L && L.st && L.st.type === 'battle') : S.opp === 'bot' && c !== kidSide());
 const NAME = {
   army: { w: 'Tan Army', b: 'Green Army', p: 'foot soldier', r: 'tank', n: 'paratrooper', b2: 'sniper', q: 'commander', k: 'general' },
   monster: { w: 'Teal Monsters', b: 'Purple Monsters', p: 'baby monster', r: 'rock monster', n: 'frog monster', b2: 'laser monster', q: 'mega boss', k: 'monster king' },
@@ -154,6 +155,9 @@ const ICON = {
   full: `<svg viewBox="0 0 50 50"><rect x="5" y="5" width="40" height="40" rx="5" fill="#83b957" stroke="${K}" stroke-width="2.5"/>${Array.from({ length: 64 }, (_, i) => (i % 8 + ((i / 8) | 0)) % 2 ? '' : `<rect x="${5 + (i % 8) * 5}" y="${5 + ((i / 8) | 0) * 5}" width="5" height="5" fill="#f4edcb"/>`).join('')}</svg>`,
   bot: `<svg viewBox="0 0 50 50" stroke="${K}" stroke-width="2.5"><path d="M25 6v6" /><circle cx="25" cy="5" r="3" fill="#ff5a4e"/><rect x="9" y="12" width="32" height="26" rx="9" fill="#9fdcff"/><circle cx="19" cy="24" r="4" fill="#fff"/><circle cx="31" cy="24" r="4" fill="#fff"/><path d="M19 31q6 4 12 0" fill="none"/><rect x="5" y="20" width="4" height="10" rx="2" fill="#ffd23f"/><rect x="41" y="20" width="4" height="10" rx="2" fill="#ffd23f"/><rect x="15" y="38" width="20" height="8" rx="3" fill="#9fdcff"/></svg>`,
   couch: `<svg viewBox="0 0 50 50" stroke="${K}" stroke-width="2.5"><circle cx="16" cy="13" r="7" fill="#ffcf9e"/><path d="M5 40q0-18 11-18t11 18z" fill="#4cb8ff"/><circle cx="36" cy="21" r="5.5" fill="#ffcf9e"/><path d="M27 42q0-14 9-14t9 14z" fill="#ff5a4e"/><rect x="3" y="40" width="44" height="7" rx="3" fill="#b07d4f"/></svg>`,
+  still: `<svg viewBox="0 0 50 50" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"><rect x="8" y="8" width="34" height="34" rx="5" fill="#83b957"/><path d="M8 25h34M25 8v34" stroke="#f4edcb" stroke-width="5"/><circle cx="25" cy="25" r="5" fill="#ffd23f"/></svg>`,
+  pass: `<svg viewBox="0 0 50 50" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"><rect x="13" y="6" width="24" height="38" rx="5" fill="#cfe9ff"/><path d="M6 20q-2-12 10-12M44 30q2 12-10 12" fill="none" stroke-linecap="round"/><path d="M14 4l3 5-6 1zM36 46l-3-5 6-1z" fill="${K}"/></svg>`,
+  across: `<svg viewBox="0 0 50 50" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"><circle cx="25" cy="9" r="5" fill="#ffcf9e"/><circle cx="25" cy="41" r="5" fill="#ffcf9e"/><rect x="12" y="17" width="26" height="16" rx="3" fill="#83b957"/><path d="M40 20q6 5 0 10" fill="none"/><path d="M38 31l3 0-1-3z" fill="${K}"/></svg>`,
   none: `<svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="18" fill="#9be38a" stroke="${K}" stroke-width="2.5"/><path d="M16 26l6 6 12-13" fill="none" stroke="${K}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 };
 const crossed = inner => `<svg viewBox="0 0 100 100"><g opacity=".85">${inner}</g><path d="M14 14L86 86" stroke="#ff3b3b" stroke-width="11" stroke-linecap="round"/></svg>`;
@@ -171,11 +175,16 @@ function drawHome() {
   opts('o-hcap', 'hcap', [['none', ICON.none, 'Fair'], ['q', crossed(inner(gb, 'q', 'b')), 'No queen'], ['r', crossed(inner(gb, 'r', 'b')), 'No rooks'], ['qr', crossed(inner(gb, 'q', 'b')), 'No Q + R']]);
   opts('o-tw', 'teamW', [['army', svgPiece('army', 'r', 'w'), 'Army'], ['monster', svgPiece('monster', 'r', 'w'), 'Monsters']]);
   opts('o-tb', 'teamB', [['army', svgPiece('army', 'r', 'b'), 'Army'], ['monster', svgPiece('monster', 'r', 'b'), 'Monsters']]);
+  opts('o-side', 'side', [['w', svgPiece(S.teamW, 'p', 'w'), 'Kid goes 1st'], ['b', svgPiece(S.teamB, 'p', 'b'), 'Kid goes 2nd']]);
+  opts('o-turn', 'turn', [['off', ICON.still, 'Board stays'], ['pass', ICON.pass, 'Pass the iPad'], ['across', ICON.across, 'Sit across']]);
   $('r-level').style.display = S.opp === 'bot' ? '' : 'none';
   $('r-hcap').style.display = S.opp === 'couch' ? '' : 'none';
-  $('who-w').textContent = S.opp === 'bot' ? 'Kid (goes first)' : 'Kid (goes first)';
-  $('who-b').textContent = S.opp === 'bot' ? 'Gentle Bot' : 'Grown-up';
+  $('r-turn').style.display = S.opp === 'couch' ? '' : 'none';
+  const other = S.opp === 'bot' ? 'Gentle Bot' : 'Grown-up';
+  $('who-w').textContent = (kidSide() === 'w' ? 'Kid' : other) + ' (goes first)';
+  $('who-b').textContent = kidSide() === 'b' ? 'Kid' : other;
   $('go-learn-n').innerHTML = STARSVG(true) + totalStars();
+  drawWho();
   const sg = savedGame();
   $('continue').hidden = !sg;
   if (sg) $('continue-sub').textContent = `${sg.cfg.board === 'mini' ? '5×5' : '8×8'} vs ${sg.cfg.opp === 'bot' ? 'Bot' : 'Grown-up'} · move ${Math.ceil(sg.moves.length / 2)}`;
@@ -193,14 +202,14 @@ document.querySelector('#home .setup').addEventListener('click', e => {
 });
 
 // ====================== SAVED GAME (survives Safari reloading a background tab) ======================
-const GKEY = 'chompchess.game.v1';
+const gkey = () => 'chompchess.game.v1:' + curProfile().id;
 function saveGame() {
   if (mode !== 'game' || !G || over) return;
   if (!G.history.length) return clearGame();
-  try { localStorage.setItem(GKEY, JSON.stringify({ t: Date.now(), cfg: { board: S.board, opp: S.opp, level: S.level, hcap: S.hcap }, moves: G.history.map(u => ({ f: u.m.from, t: u.m.to, p: u.m.promo || null })) })); } catch (e) {}
+  try { localStorage.setItem(gkey(), JSON.stringify({ t: Date.now(), cfg: { board: S.board, opp: S.opp, level: S.level, hcap: S.hcap, side: kidSide(), turn: S.turn }, moves: G.history.map(u => ({ f: u.m.from, t: u.m.to, p: u.m.promo || null })) })); } catch (e) {}
 }
-function clearGame() { try { localStorage.removeItem(GKEY); } catch (e) {} }
-function savedGame() { try { const s = JSON.parse(localStorage.getItem(GKEY)); return s && s.moves && s.moves.length && s.cfg ? s : null; } catch (e) { return null; } }
+function clearGame() { try { localStorage.removeItem(gkey()); } catch (e) {} }
+function savedGame() { try { const s = JSON.parse(localStorage.getItem(gkey())); return s && s.moves && s.moves.length && s.cfg ? s : null; } catch (e) { return null; } }
 function continueGame() {
   const s = savedGame(); if (!s) return;
   Object.assign(S, s.cfg); save(); startGame(s.moves);
@@ -208,7 +217,7 @@ function continueGame() {
 
 // ====================== GAME SETUP ======================
 function startGame(replay) {
-  const hc = S.opp === 'couch' && S.hcap !== 'none' ? { handicap: S.hcap.split(''), handicapSide: 'b' } : {};
+  const hc = S.opp === 'couch' && S.hcap !== 'none' ? { handicap: S.hcap.split(''), handicapSide: kidSide() === 'w' ? 'b' : 'w' } : {};
   G = Engine.newGame(S.board, hc);
   if (replay) for (const r of replay) {
     const m = Engine.legal(G, r.f).find(m => m.to === r.t && (m.promo || null) === (r.p || null));
@@ -220,7 +229,7 @@ function startGame(replay) {
   buildBoard();
   show('game');
   render();
-  if (!replay) { clearGame(); say(S.opp === 'bot' ? "Let's play! You go first." : "Let's play! Kid goes first."); }
+  if (!replay) { clearGame(); say(kidSide() === 'w' ? (S.opp === 'bot' ? "Let's play! You go first." : "Let's play! Kid goes first.") : (S.opp === 'bot' ? "Let's play! You go second, so the bot starts." : "Let's play! The grown-up goes first.")); }
   else say('Welcome back! Your turn.');
   const st = Engine.status(G); if (st.over) endGame(st, true); else next();
   snap();
@@ -230,10 +239,11 @@ function buildBoard() {
   const sq = $('sqs'); sq.style.gridTemplateColumns = `repeat(${G.W},1fr)`; sq.style.gridTemplateRows = `repeat(${G.H},1fr)`;
   let h = '';
   for (let row = 0; row < G.H; row++) for (let f = 0; f < G.W; f++) {
-    const r = G.H - 1 - row; h += `<div class="sq${(f + r) % 2 === 0 ? ' d' : ''}" data-s="${r * G.W + f}">${TEETH}<div class="itm"></div></div>`;
+    const r = G.H - 1 - row; h += `<div class="sq${(f + r) % 2 === 0 ? ' d' : ''}" data-s="${r * G.W + f}">${TEETH}${SHIELD}<div class="itm"></div></div>`;
   }
   sq.innerHTML = h;
   $('fx').innerHTML = '';
+  VIEW = computeView(); placeSquares(); $('board').classList.toggle('rot', VIEW.rot);
 }
 function show(name) {
   leaveLesson();
@@ -242,17 +252,38 @@ function show(name) {
   $('home').style.display = name === 'home' ? '' : 'none';
   $('learn').style.display = name === 'learn' ? 'block' : 'none';
   $('grown').style.display = name === 'grown' ? 'block' : 'none';
+  $('minis').style.display = name === 'minis' ? 'block' : 'none';
   $('game').classList.toggle('on', name === 'game');
   $('game').classList.toggle('lesson', mode === 'lesson');
-  for (const o of ['ov-end', 'ov-promo', 'ov-done', 'ov-gate']) $(o).classList.remove('on');
+  for (const o of ['ov-end', 'ov-promo', 'ov-done', 'ov-gate', 'ov-coach']) $(o).classList.remove('on');
   if (name === 'home') drawHome();
 }
 $('play').addEventListener('click', () => { ac(); startGame(); });
 
 // ====================== RENDERING ======================
-const pos = sq => { const s = $('board').clientWidth / G.W; return { x: (sq % G.W) * s, y: (G.H - 1 - ((sq / G.W) | 0)) * s, s }; };
+// The board view can be flipped (kid's pieces, or the side to move, at the bottom) and rotated (sitting across the table).
+let VIEW = { flip: false, rot: false };
+function computeView() {
+  if (mode !== 'game' || !G) return { flip: false, rot: false };
+  const kid = kidSide(), bottom = S.opp === 'couch' && S.turn === 'pass' ? G.turn : kid;
+  return { flip: bottom === 'b', rot: S.opp === 'couch' && S.turn === 'across' && G.turn !== kid };
+}
+const dCol = sq => (VIEW.flip ? G.W - 1 - (sq % G.W) : sq % G.W);
+const dRow = sq => (VIEW.flip ? ((sq / G.W) | 0) : G.H - 1 - ((sq / G.W) | 0));
+function placeSquares() {
+  document.querySelectorAll('#sqs .sq').forEach(d => { const s = +d.dataset.s; d.style.gridColumn = dCol(s) + 1; d.style.gridRow = dRow(s) + 1; });
+}
+function syncView() {
+  const v = computeView();
+  if (v.flip === VIEW.flip && v.rot === VIEW.rot) return;
+  const turned = v.flip !== VIEW.flip;
+  VIEW = v; placeSquares(); $('board').classList.toggle('rot', v.rot);
+  if (turned && !RM.matches) $('board').animate([{ opacity: .2 }, { opacity: 1 }], { duration: 350 });
+}
+const pos = sq => { const s = $('board').clientWidth / G.W; return { x: dCol(sq) * s, y: dRow(sq) * s, s }; };
 function render() {
   const seen = new Set(), W = G.W, H = G.H;
+  syncView();
   const ck = Engine.status(G).check ? Engine.kingSq(G, G.turn) : -1;
   G.board.forEach((p, i) => {
     if (!p) return; seen.add(p.id);
@@ -261,8 +292,9 @@ function render() {
     if (el.getAnimations) el.getAnimations({ subtree: true }).forEach(a => a.cancel());
     const key = themeOf(p.c) + p.t + p.c;
     if (el.dataset.key !== key) { el.dataset.key = key; el.firstChild.innerHTML = svgPiece(themeOf(p.c), p.t, p.c); }
-    el.style.cssText = `left:${(i % W) * 100 / W}%;top:${(H - 1 - ((i / W) | 0)) * 100 / H}%;width:${100 / W}%;height:${100 / H}%`;
+    el.style.cssText = `left:${dCol(i) * 100 / W}%;top:${dRow(i) * 100 / H}%;width:${100 / W}%;height:${100 / H}%`;
     el.classList.remove('top', 'wob');
+    el.dataset.skin = skinFor(p);
     el.classList.toggle('incheck', i === ck);
     el.classList.toggle('turn', !over && p.c === G.turn && !isBot(p.c) && p.t !== 'k');
   });
@@ -292,6 +324,8 @@ function renderMarks() {
     d.classList.toggle('good', !!ls && L.found.has(s));
     d.classList.toggle('zone', !!ls && zoneSet.has(s));
     d.classList.toggle('tgt', !!ls && s === L.target);
+    d.classList.toggle('protect', !!ls && s === L.protect);
+    d.classList.toggle('guarded', !!(ls && L.st.shield && G.board[s] && G.board[s].c === 'w' && G.board[s].t !== 'k' && Engine.attacked(G, s, 'w')));
     const it = (ls && L.items[s]) || '', itm = d.querySelector('.itm');
     if (itm && itm.dataset.k !== it) { itm.dataset.k = it; itm.innerHTML = it ? ITEM[it] : ''; }
   });
@@ -301,7 +335,7 @@ function renderSide() {
   const caps = { w: [], b: [] };
   for (const u of G.history) if (u.captured) caps[u.piece.c].push(u.captured);
   for (const c of ['w', 'b']) {
-    const pl = $(c === 'w' ? 'pw' : 'pb');
+    const pl = $((c === 'w') !== VIEW.flip ? 'pw' : 'pb');
     pl.querySelector('.av').innerHTML = svgPiece(themeOf(c), 'k', c);
     pl.querySelector('.tray').innerHTML = caps[c].sort((a, b) => Engine.VAL[b.t] - Engine.VAL[a.t]).map(p => svgPiece(themeOf(p.c), p.t, p.c)).join('');
     pl.classList.toggle('now', !over && G.turn === c);
@@ -316,7 +350,8 @@ const TOG = {
   sound: () => `<svg viewBox="0 0 40 40" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"><path d="M6 15h7l9-8v26l-9-8H6z" fill="#ffd23f"/><path d="M27 14q5 6 0 12M31 10q9 10 0 20" fill="none" stroke-linecap="round"/></svg>`,
   voice: () => `<svg viewBox="0 0 40 40" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"><circle cx="17" cy="20" r="12" fill="#ffcf9e"/>${dot(13, 17, 1.8)}${dot(21, 17, 1.8)}<ellipse cx="17" cy="25" rx="4" ry="3" fill="#ff5a4e"/><path d="M31 13q4 7 0 14M35 9q7 11 0 22" fill="none" stroke-linecap="round"/></svg>`,
 };
-const TOGLAB = { classic: 'Classic', chomp: 'Chomp Zone', sound: 'Sound', voice: 'Voice' };
+TOG.coach = () => `<svg viewBox="0 0 40 40" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"><circle cx="20" cy="13" r="8" fill="#ffcf9e"/><path d="M12 11q8-9 16 0" fill="#7a5230"/><path d="M6 38q0-14 14-14t14 14z" fill="#4cb8ff"/><path d="M27 27l8-3v6z" fill="#ffd23f"/></svg>`;
+const TOGLAB = { classic: 'Classic', chomp: 'Chomp Zone', sound: 'Sound', voice: 'Voice', coach: 'Coach Dad' };
 function renderToggles() {
   for (const k of Object.keys(TOG)) { const b = $('t-' + k); b.innerHTML = TOG[k]() + `<small>${TOGLAB[k]}</small>`; b.classList.toggle('off', !S[k]); b.setAttribute('aria-pressed', S[k]); }
 }
@@ -325,6 +360,7 @@ for (const k of Object.keys(TOG)) $('t-' + k).addEventListener('click', () => {
   SFX.select();
   if (k === 'classic') say(S.classic ? 'Classic chess pieces!' : 'Toy pieces!');
   if (k === 'chomp') say(S.chomp ? 'Chomp Zone on! Red means danger.' : 'Chomp Zone off.');
+  if (k === 'coach') say(S.coach ? 'Coach Dad is on. I will warn you about pieces that can be chomped.' : 'Coach Dad is off.');
   if (!busy) render(); else renderToggles();
   snap();
 });
@@ -334,8 +370,10 @@ for (const k of Object.keys(TOG)) $('t-' + k).addEventListener('click', () => {
 let drag = null, dropped = false;
 function sqAt(x, y) {
   const r = $('board').getBoundingClientRect(), s = r.width / G.W;
-  const f = Math.floor((x - r.left) / s), row = Math.floor((y - r.top) / s);
-  return f < 0 || f >= G.W || row < 0 || row >= G.H ? -1 : (G.H - 1 - row) * G.W + f;
+  let col = Math.floor((x - r.left) / s), row = Math.floor((y - r.top) / s);
+  if (col < 0 || col >= G.W || row < 0 || row >= G.H) return -1;
+  if (VIEW.rot) { col = G.W - 1 - col; row = G.H - 1 - row; }
+  return VIEW.flip ? row * G.W + (G.W - 1 - col) : (G.H - 1 - row) * G.W + col;
 }
 function canDrag(sq) {
   const p = G.board[sq];
@@ -366,7 +404,8 @@ $('board').addEventListener('pointermove', e => {
     if (!drag.el) { drag = null; return; }
     drag.started = true; drag.el.classList.add('top', 'drag');
   }
-  drag.el.style.transform = `translate(${dx}px,${dy}px) scale(1.15)`;
+  const k = VIEW.rot ? -1 : 1;
+  drag.el.style.transform = `translate(${k * dx}px,${k * dy}px) scale(1.15)`;
 });
 function endDrag(e, cancel) {
   if (!drag || e.pointerId !== drag.id) return;
@@ -377,7 +416,8 @@ function endDrag(e, cancel) {
   d.el.classList.remove('drag'); d.el.style.transform = '';
   if (to >= 0 && to !== d.sq && selMoves.some(m => m.to === to)) { dropped = true; tap(to); return; }
   if (to === d.sq) return; // put back where it was: stays selected
-  try { d.el.animate([{ transform: `translate(${e.clientX - d.x}px,${e.clientY - d.y}px) scale(1.15)` }, { transform: 'translate(0,0)' }], { duration: RM.matches ? 1 : 220, easing: 'ease-out' }); } catch (err) {}
+  const k = VIEW.rot ? -1 : 1;
+  try { d.el.animate([{ transform: `translate(${k * (e.clientX - d.x)}px,${k * (e.clientY - d.y)}px) scale(1.15)` }, { transform: 'translate(0,0)' }], { duration: RM.matches ? 1 : 220, easing: 'ease-out' }); } catch (err) {}
   SFX.wobble();
   sel = -1; selMoves = []; hintMv = null; renderMarks(); // a fresh start for the next tap
 }
@@ -577,9 +617,38 @@ async function slide(el, from, to, t) {
   }
 }
 
+// ====================== COACH DAD: flags a piece the kid just left hanging ======================
+let coachPre = null;
+function hanging(c) { // kid pieces the other side could win by chomping (exchange counted)
+  const o = c === 'w' ? 'b' : 'w', turn = G.turn, ep = G.ep, out = [];
+  G.turn = o;
+  for (const m of Engine.legal(G)) {
+    if (!m.captured || m.captured.c !== c || m.captured.t === 'k' || out.some(h => h.s === m.to)) continue;
+    if (Quest.see(Engine, G, m) > 0) out.push({ s: m.to, p: m.captured, by: G.board[m.from] });
+  }
+  G.turn = turn; G.ep = ep; return out;
+}
+function coachAsk(h) {
+  const c = h.p.c, o = c === 'w' ? 'b' : 'w';
+  $('coach-pcs').innerHTML = svgPiece(themeOf(c), h.p.t, c) + `<span>${UICON.sword}</span>` + svgPiece(themeOf(o), h.by.t, o);
+  document.querySelectorAll('.sq.coach').forEach(d => d.classList.remove('coach'));
+  const d = document.querySelector(`.sq[data-s="${h.s}"]`); if (d) d.classList.add('coach');
+  $('ov-coach').classList.add('on'); SFX.check();
+  say(`Uh oh! Your ${pieceName(themeOf(c), h.p.t)} can be chomped by the ${pieceName(themeOf(o), h.by.t)}. Want to take it back?`);
+}
+function coachDone(undo) {
+  $('ov-coach').classList.remove('on');
+  document.querySelectorAll('.sq.coach').forEach(d => d.classList.remove('coach'));
+  if (undo) { Engine.unmake(G); over = null; sel = -1; selMoves = []; hintMv = null; SFX.undo(); say('Okay! Try another move.'); render(); saveGame(); snap(); return; }
+  say('Okay, your choice!'); next();
+}
+$('coach-undo').addEventListener('click', () => coachDone(true));
+$('coach-keep').addEventListener('click', () => coachDone(false));
+
 // ====================== MOVES & TURNS ======================
 async function doMove(m) {
   const fromDrop = dropped; dropped = false;
+  coachPre = mode === 'game' && S.coach && G.board[m.from].c === kidSide() ? new Set(hanging(kidSide()).map(h => h.p.id)) : null;
   busy = true; skipping = !!RM.matches; sel = -1; selMoves = []; hintMv = null; renderMarks();
   const mover = G.board[m.from], el = els.get(mover.id), victim = m.captured;
   el.classList.add('top'); el.classList.remove('turn');
@@ -597,7 +666,8 @@ async function doMove(m) {
       d: { x: b.x - a.x, y: b.y - a.y }, dv: { x: v.x - a.x, y: v.y - a.y },
       cx: v.x + s / 2, cy: v.y + s / 2, fx0: { x: a.x + s / 2, y: a.y + s * .35 }, vTheme: themeOf(victim.c),
     };
-    jobs.push(CAP[chooseCap(themeOf(mover.c), mover.t)](c));
+    const bc = bonusCaps(mover.c);
+    jobs.push(CAP[bc.length && Math.random() < .45 ? pick(bc) : chooseCap(themeOf(mover.c), mover.t)](c));
   } else if (!fromDrop) jobs.push(slide(el, m.from, m.to, mover.t));
   else SFX.move();
   await Promise.all(jobs);
@@ -614,6 +684,10 @@ function afterMove(m, mover, victim) {
   if (mode === 'lesson') return lessonAfter(m, mover, victim);
   const st = Engine.status(G);
   if (st.over) return endGame(st);
+  if (coachPre && mover.c === kidSide()) {
+    const fresh = hanging(kidSide()).filter(h => !coachPre.has(h.p.id)); coachPre = null;
+    if (fresh.length) { renderSide(); return coachAsk(fresh[0]); }
+  }
   if (st.check) { SFX.check(); say(isBot(G.turn) ? 'Check! Nice!' : 'Check! Protect your king!'); }
   else if (victim) {
     if (!isBot(mover.c) && Math.random() < .6) say(pick(['Chomp! Great job!', 'Nice capture!', 'Got one!', 'Awesome!']));
@@ -637,7 +711,7 @@ function endGame(st, quiet) {
   if (!quiet) logGame(st);
   const winC = st.winner, t = $('end-t');
   if (st.result === 'mate') {
-    const kidWin = winC === KID;
+    const kidWin = winC === kidSide();
     t.textContent = S.opp === 'bot' ? (kidWin ? 'You win!' : 'Bot wins!') : (kidWin ? 'Kid wins!' : 'Grown-up wins!');
     $('end-av').innerHTML = svgPiece(themeOf(winC), 'k', winC);
     if (!quiet) { SFX.win(); say(`Checkmate! ${NAME[teamOf(winC)][winC]} win${S.opp === 'bot' && kidWin ? '! Great job!' : '!'}`); rain(); }

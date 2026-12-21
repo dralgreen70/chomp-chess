@@ -14,7 +14,7 @@ async def main():
         async def tap(s): await pg.mouse.click(*(await sqc(s)))
         async def node(i): await pg.evaluate(f"document.querySelector('.node[data-i=\"{i}\"]').click()"); await pg.wait_for_timeout(500)
         await pg.goto(PAGE)
-        await pg.evaluate("localStorage.removeItem('chompchess.learn.v1')"); await pg.reload()
+        await pg.evaluate("localStorage.clear();localStorage.setItem('chompchess.profiles.v1', JSON.stringify({list:[{id:'t',name:'Tester',av:0,track:'big'}],cur:'t'}))"); await pg.reload()
         await pg.click('#go-learn'); await pg.wait_for_timeout(400)
         ok(await pg.evaluate("document.getElementById('l-prac').disabled"), 'practice is off before any lesson')
         ok(await pg.evaluate("!!document.querySelector('.node.jump[data-i=\"3\"]')"), 'pawn boss offers jump-ahead')
@@ -24,7 +24,7 @@ async def main():
         ok(await pg.evaluate("document.getElementById('game').classList.contains('lesson') && document.querySelectorAll('.pc').length === 10"), 'jump starts the pawn race')
         await pg.click('#b-home'); await pg.wait_for_timeout(400)
         # lesson 2 (pawn chomp) via unlock: wrong quiz taps -> automatic help
-        await pg.evaluate("(()=>{const d=JSON.parse(localStorage.getItem('chompchess.learn.v1'));d.done={'pawn-1':3};localStorage.setItem('chompchess.learn.v1',JSON.stringify(d))})()")
+        await pg.evaluate("(()=>{const d=JSON.parse(localStorage.getItem('chompchess.learn.v1:t')||'{}');d.done={'pawn-1':3};d.story={p:1,r:1,n:1,b:1,q:1,k:1};localStorage.setItem('chompchess.learn.v1:t',JSON.stringify(d))})()")
         await pg.reload(); await pg.click('#go-learn'); await pg.wait_for_timeout(300)
         await node(1)
         # step 1 chomp (pawn b2=5 takes c3=10 on 4x4)
@@ -45,7 +45,7 @@ async def main():
         ok('Where can it go?' in weak, 'needs-practice list shows the missed quiz')
         await pg.screenshot(path=os.path.join(HERE, 'grown.png'), full_page=True)
         rows = await pg.evaluate("document.querySelectorAll('#gbody table')[0].rows.length")
-        ok(rows == 43, f'lesson table has every lesson ({rows - 1})')
+        ok(rows == 47, f'lesson table has every lesson ({rows - 1})')
         # practice
         await pg.click('#g-back'); await pg.wait_for_timeout(300)
         ok(not await pg.evaluate("document.getElementById('l-prac').disabled"), 'practice turns on after a finished lesson')

@@ -43,6 +43,26 @@ const Quest = (() => {
     return null;
   }
 
+  // Hungry piece: fewest moves to eat every monster without ever landing where a monster could chomp back
+  function solveSafe(E, g, maxD = 10) {
+    const path = [];
+    const dfs = depth => {
+      const left = monsters(g);
+      if (!left) return true;
+      if (depth < left) return false;
+      for (const m of E.legal(g)) {
+        if (m.promo && m.promo !== 'q') continue;
+        E.make(g, m); g.turn = 'w';
+        if (E.attacked(g, m.to, 'b')) { E.unmake(g); continue; }
+        path.push(m);
+        if (dfs(depth - 1)) { E.unmake(g); return true; }
+        path.pop(); E.unmake(g);
+      }
+      return false;
+    };
+    for (let d = 0; d <= maxD; d++) if (dfs(d)) return path.slice();
+    return null;
+  }
   // Squares any monster attacks (for the red Chomp Zone in lessons)
   function zone(E, g) {
     const out = new Set();
@@ -56,6 +76,11 @@ const Quest = (() => {
   // Boss-battle rules: did someone just win? 'w' | 'b' | null
   function battleWinner(E, g, goal, m) {
     if (goal === 'race') return m && m.promo ? g.board[m.to].c : null;
+    if (goal === 'promote') { // kid's pawn must reach the end; losing every pawn loses
+      if (m && m.promo && g.board[m.to].c === 'w') return 'w';
+      if (!g.board.some(p => p && p.c === 'w' && p.t === 'p')) return 'b';
+      return null;
+    }
     if (goal === 'chompAll') {
       if (!monsters(g)) return 'w';
       if (m && m.promo && g.board[m.to].c === 'b') return 'b';
@@ -132,6 +157,29 @@ const Quest = (() => {
     }
     return best;
   }
-  return { parse, monsters, solve, zone, battleWinner, winningMove, sqName, moveStr, findMove, mateIn, squeezeHint };
+  // How many pieces of color c could capture on sq (attackers of an enemy, or guards of a friend)
+  function attackers(E, g, sq, c) {
+    const orig = g.board[sq], turn = g.turn, ep = g.ep;
+    g.board[sq] = { t: 'p', c: c === 'w' ? 'b' : 'w', id: -1 }; g.turn = c; g.ep = -1;
+    const n = new Set(E.legal(g).filter(m => m.to === sq).map(m => m.from)).size;
+    g.board[sq] = orig; g.turn = turn; g.ep = ep; return n;
+  }
+  // Static exchange: what the capture m wins once both sides trade off on that square with their smallest pieces
+  function see(E, g, m) {
+    const val = p => (p ? E.VAL[p.t] || 0 : 0), gains = [val(m.captured)];
+    E.make(g, m); let made = 1;
+    for (;;) {
+      const caps = E.legal(g).filter(x => x.to === m.to && (!x.promo || x.promo === 'q'));
+      if (!caps.length) break;
+      caps.sort((a, b) => val(g.board[a.from]) - val(g.board[b.from]));
+      gains.push(val(g.board[m.to])); E.make(g, caps[0]); made++;
+    }
+    for (let k = 0; k < made; k++) E.unmake(g);
+    let score = 0;
+    for (let i = gains.length - 1; i >= 1; i--) score = Math.max(0, gains[i] - score);
+    return gains[0] - score;
+  }
+  const sqIndex = (g, name) => (name.charCodeAt(0) - 97) + (parseInt(name.slice(1), 10) - 1) * g.W;
+  return { parse, monsters, solve, solveSafe, zone, battleWinner, winningMove, sqName, moveStr, findMove, mateIn, squeezeHint, attackers, see, sqIndex };
 })();
 if (typeof module !== 'undefined') module.exports = Quest;

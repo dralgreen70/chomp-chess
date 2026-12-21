@@ -15,6 +15,8 @@ for (const u of U) for (const l of u.lessons) out.push({ id: l.id, steps: l.step
     case 'safe': { const th = whites.find(s => E.attacked(g, s, 'b')); return { t: 'moves', moves: [good(m => m.from === th && !E.attacked(g, m.to, 'b'))] }; }
     case 'safecap': return { t: 'moves', moves: [good(m => m.captured && !E.attacked(g, m.to, 'b'))] };
     case 'battle': case 'line': case 'best': case 'mate2': return { t: 'battle' };
+    case 'guard': { const t = Q.sqIndex(g, st.target); return { t: 'moves', moves: [good((m) => m.from !== t && (E.attacked(g, t, 'w') || !E.attacked(g, t, 'b')))] }; }
+    case 'trade': { const t = Q.sqIndex(g, st.target), m = E.legal(g).find(x => x.to === t && Q.see(E, g, x) > 0); return m ? { t: 'moves', moves: [[m.from, m.to]] } : { t: 'skip' }; }
   }
 }) });
 require('fs').writeFileSync(__dirname + '/solutions.json', JSON.stringify(out));

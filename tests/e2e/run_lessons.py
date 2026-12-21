@@ -14,7 +14,7 @@ async def main():
         errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(PAGE)
-        await pg.evaluate("localStorage.setItem('chompchess.learn.v1', JSON.stringify({done:{},all:true}))"); await pg.reload()
+        await pg.evaluate("localStorage.setItem('chompchess.profiles.v1', JSON.stringify({list:[{id:'t',name:'Tester',av:0,track:'big'}],cur:'t'}));localStorage.setItem('chompchess.learn.v1:t', JSON.stringify({done:{},all:true,story:{p:1,r:1,n:1,b:1,q:1,k:1}}))"); await pg.reload()
         await pg.click('#go-learn'); await pg.wait_for_timeout(300)
         async def sqc(s):
             return await pg.eval_on_selector(f'.sq[data-s="{s}"]', 'e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}')
@@ -47,6 +47,8 @@ async def main():
                 elif st['t'] == 'quiz':
                     if not st['sq']: await pg.click('#lp-stuck')
                     for s in st['sq']: await tap(s); await pg.wait_for_timeout(120)
+                elif st['t'] == 'skip':
+                    await pg.click('#lp-skip'); await pg.wait_for_timeout(300)
                 elif st['t'] == 'pick':
                     await tap(st['sq']); await settle()
                 elif st['t'] == 'battle':

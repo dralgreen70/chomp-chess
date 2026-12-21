@@ -17,7 +17,7 @@ for (const u of UNITS) for (const l of u.lessons) for (const st of l.steps) {
 }
 
 function page(pwa) {
-  const app = read('game.js') + read('learn.js').replace('/*@@LESSONS@@*/[]', () => JSON.stringify(UNITS)) + read('main.js');
+  const app = read('game.js') + read('learn.js').replace('/*@@LESSONS@@*/[]', () => JSON.stringify(UNITS)) + read('profiles.js') + read('minis.js') + read('main.js');
   return read('template.html')
     .replace('/*@@ENGINE@@*/', () => read('engine.js') + '\n' + read('quest.js'))
     .replace('/*@@APP@@*/', () => app.replace('/*@@PWA_FLAG@@*/false', pwa ? 'true' : 'false'))

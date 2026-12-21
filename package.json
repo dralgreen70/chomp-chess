@@ -1,11 +1,11 @@
 {
   "name": "chomp-chess",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
   "description": "Kid-friendly chess for ages 5-10: toy army vs silly monsters, with a lesson path for every piece.",
   "scripts": {
     "build": "node tools/build.js",
-    "test": "node tests/ui.check.js && node tests/engine.test.js && node tests/lessons.check.js",
-    "e2e": "npm run build && node tests/e2e/solutions.js && python3 tests/e2e/phase1.py && python3 tests/e2e/features.py && python3 tests/e2e/run_lessons.py 0 42"
+    "test": "node tests/ui.check.js && node tests/engine.test.js && node tests/minis.check.js && node tests/lessons.check.js",
+    "e2e": "npm run build && node tests/e2e/solutions.js && python3 tests/e2e/phase1.py && python3 tests/e2e/phase2.py && python3 tests/e2e/features.py && python3 tests/e2e/run_lessons.py 0 46"
   }
 }
