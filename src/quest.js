@@ -134,23 +134,43 @@ const Quest = (() => {
     for (const m of E.legal(g)) { if (m.promo && m.promo !== 'q') continue; E.make(g, m); if (allLose(n)) out.push(m); E.unmake(g); }
     return out;
   }
+  // Is the monster king all alone? (the squeeze coach is only for that)
+  const loneKing = g => g.board.filter(p => p && p.c === 'b').length === 1;
   // Endgame coach for king + queen/rook(s) vs king: take away the king's squares, push it to the edge,
   // bring your king closer; never stalemate, never leave a piece hanging.
   function squeezeHint(E, g) {
     const W = g.W, H = g.H, fr = s => [s % W, (s / W) | 0];
+    const box = () => { // squares the monster king could walk to without stepping where it can be chomped
+      const ks = E.kingSq(g, 'b'), seen = new Set([ks]), todo = [ks];
+      while (todo.length) {
+        const [f, r] = fr(todo.pop());
+        for (let df = -1; df <= 1; df++) for (let dr = -1; dr <= 1; dr++) {
+          const nf = f + df, nr = r + dr, s = nr * W + nf;
+          if ((df || dr) && nf >= 0 && nf < W && nr >= 0 && nr < H && !seen.has(s) && !E.attacked(g, s, 'w')) { seen.add(s); todo.push(s); }
+        }
+      }
+      return seen.size;
+    };
+    const squeeze = () => { // higher is better for us: small box, king on the edge, our king close
+      const bk = fr(E.kingSq(g, 'b')), wk = fr(E.kingSq(g, 'w'));
+      const edge = Math.min(bk[0], W - 1 - bk[0]) + Math.min(bk[1], H - 1 - bk[1]);
+      const dist = Math.max(Math.abs(bk[0] - wk[0]), Math.abs(bk[1] - wk[1]));
+      return -60 * box() - 10 * edge - 8 * dist;
+    };
+    const last = g.history.length >= 2 ? g.history[g.history.length - 2].m : null; // our previous move
     let best = null, bestV = -1e9;
     for (const m of E.legal(g)) {
       if (m.promo && m.promo !== 'q') continue;
       E.make(g, m);
-      const replies = E.legal(g), check = E.inCheck(g, 'b');
+      const replies = E.legal(g);
       let v;
-      if (!replies.length) v = check ? 1e6 : -1e6;
+      if (!replies.length) v = E.inCheck(g, 'b') ? 1e6 : -1e6; // checkmate, or a stalemate tie
+      else if (g.board[m.to].t !== 'k' && E.attacked(g, m.to, 'b') && !E.attacked(g, m.to, 'w')) v = -5e5; // never hang the piece
       else {
-        const hang = g.board[m.to].t !== 'k' && E.attacked(g, m.to, 'b') && !E.attacked(g, m.to, 'w');
-        const bk = fr(E.kingSq(g, 'b')), wk = fr(E.kingSq(g, 'w'));
-        const edge = Math.min(bk[0], W - 1 - bk[0]) + Math.min(bk[1], H - 1 - bk[1]);
-        const dist = Math.max(Math.abs(bk[0] - wk[0]), Math.abs(bk[1] - wk[1]));
-        v = -40 * replies.length - 25 * edge - 8 * dist - (hang ? 5000 : 0) + (check ? 3 : 0) + Math.random();
+        v = 1e9; // assume the monster king answers as well as it can
+        for (const r of replies) { E.make(g, r); v = Math.min(v, squeeze()); E.unmake(g); }
+        if (last && m.from === last.to && m.to === last.from) v -= 200; // no shuffling back and forth
+        v += Math.random(); // tie-break
       }
       E.unmake(g);
       if (v > bestV) { bestV = v; best = m; }
@@ -180,6 +200,6 @@ const Quest = (() => {
     return gains[0] - score;
   }
   const sqIndex = (g, name) => (name.charCodeAt(0) - 97) + (parseInt(name.slice(1), 10) - 1) * g.W;
-  return { parse, monsters, solve, solveSafe, zone, battleWinner, winningMove, sqName, moveStr, findMove, mateIn, squeezeHint, attackers, see, sqIndex };
+  return { parse, monsters, solve, solveSafe, loneKing, zone, battleWinner, winningMove, sqName, moveStr, findMove, mateIn, squeezeHint, attackers, see, sqIndex };
 })();
 if (typeof module !== 'undefined') module.exports = Quest;

@@ -37,7 +37,7 @@ function restore(d) {
   if (d.mode === 'lesson' && d.li != null && d.li >= 0 && ORDER[d.li]) startLesson(d.li);
   else if (d.screen === 'minis') showMinis();
   else if (d.screen === 'learn' || d.screen === 'grown' || d.mode === 'lesson') showLearn();
-  else if (d.screen === 'game' && d.moves) startGame(d.moves); else if (screen === 'home') drawHome();
+  else if (d.screen === 'game' && d.moves) { try { startGame(d.moves); } catch (e) { show('home'); } } else if (screen === 'home') drawHome();
 }
 // Offline support when hosted as its own site (GitHub Pages); does nothing inside Claude.
 if (PWA && 'serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }

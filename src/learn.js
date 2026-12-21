@@ -557,13 +557,14 @@ function showHint(auto) {
   else if (st.type === 'best') { const sc = Engine.scoreMoves(G, st.depth || 3); m = sc.length ? sc[0].m : null; }
   else if (st.type === 'mate2') { const ms = Quest.mateIn(Engine, G, L.phase === 2 ? 1 : 2); m = ms[0] || null; }
   else if (st.type === 'battle' && st.goal === 'opening') m = openingHint();
-  else if (st.type === 'hungry') { const sol = Quest.solveSafe(Engine, G, 8); m = sol && sol[0]; }
+  else if (st.type === 'hungry') { // search as deep as the board generator does (monsters + 4), or Hint can come up empty
+    const left = G.board.filter(p => p && p.c === 'b').length, sol = Quest.solveSafe(Engine, G, Math.max(8, left + 4)); m = sol && sol[0]; }
   else if (st.type === 'battle' && st.goal === 'promote') m = Quest.winningMove(Engine, G, 'promote', 9) || Engine.hint(G);
   else if (st.type === 'trade') {
     if (!L.okSet.size) { const b = $('lp-skip'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); say(lead + 'This one is guarded. Tap Leave it!'); return; }
     m = Engine.legal(G).find(x => L.okSet.has(Quest.moveStr(G, x)));
   }
-  else if (st.type === 'battle' && st.goal === 'mate') m = Quest.mateIn(Engine, G, 1)[0] || (G.board.filter(Boolean).length <= 5 && Quest.mateIn(Engine, G, 2)[0]) || Quest.squeezeHint(Engine, G);
+  else if (st.type === 'battle' && st.goal === 'mate') m = Quest.mateIn(Engine, G, 1)[0] || (G.board.filter(Boolean).length <= 5 && Quest.mateIn(Engine, G, 2)[0]) || (Quest.loneKing(G) ? Quest.squeezeHint(Engine, G) : Engine.hint(G));
   else if (st.type === 'collect' || st.type === 'chomp') { const sol = Quest.solve(Engine, G, Object.keys(L.items).map(Number), Math.max(0, L.need - L.caps), 8); m = sol && sol[0]; }
   else if (st.type === 'battle') m = (st.goal === 'chompAll' && Quest.winningMove(Engine, G, st.goal, 9)) || Engine.hint(G);
   else m = Engine.legal(G).find(x => goodFor(st, x));

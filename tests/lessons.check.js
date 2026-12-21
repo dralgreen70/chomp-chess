@@ -1,6 +1,11 @@
 // Verifies every lesson step and writes lessons.json with computed par moves.
 const E = require('../src/engine.js'), Q = require('../src/quest.js'), UNITS = require('../src/lessons.js');
 const fs = require('fs');
+// Deterministic randomness: the bot (level 1 picks, level 4 noise) and the squeeze coach's tie-break
+// draw from Math.random, so battles are replayed from fixed seeds instead of the live generator.
+function mulberry32(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const realRandom = Math.random;
+const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
 let bad = 0;
 const fail = (id, msg) => { bad++; console.log('  FAIL', id, msg); };
 for (const u of UNITS) for (const L of u.lessons) {
@@ -52,14 +57,23 @@ for (const u of UNITS) for (const L of u.lessons) {
       }
       case 'battle': {
         if (st.goal === 'mate' && st.map) {
-          let res = 'unfinished', ply = 0;
-          for (; ply < 120; ply++) {
-            const s2 = E.status(g); if (s2.over) { res = s2.result + (s2.winner ? ' ' + s2.winner : ''); break; }
-            const mv = g.turn === 'w' ? (Q.mateIn(E, g, 1)[0] || (g.board.filter(Boolean).length <= 5 && Q.mateIn(E, g, 2)[0]) || Q.squeezeHint(E, g)) : E.botMove(g, st.level);
-            E.make(g, mv);
+          // the kid follows the Hint button exactly as the app computes it
+          const kidHint = b => Q.mateIn(E, b, 1)[0] || (b.board.filter(Boolean).length <= 5 && Q.mateIn(E, b, 2)[0]) || (Q.loneKing(b) ? Q.squeezeHint(E, b) : E.hint(b));
+          const lost = [];
+          let plies = 0;
+          for (const seed of SEEDS) {
+            Math.random = mulberry32(seed);
+            const b = E.setup(P.W, P.H, P.pieces); let res = 'unfinished', ply = 0;
+            for (; ply < 120; ply++) {
+              const s2 = E.status(b); if (s2.over) { res = s2.result + (s2.winner ? ' ' + s2.winner : ''); break; }
+              E.make(b, b.turn === 'w' ? kidHint(b) : E.botMove(b, st.level));
+            }
+            plies = Math.max(plies, ply);
+            if (res !== 'mate w') lost.push(`seed ${seed}: ${res}`);
           }
-          info = `hint-following kid: ${res} after ${ply} plies`;
-          if (res !== 'mate w') fail(id, 'following hints does not win');
+          Math.random = realRandom;
+          info = `hint-following kid wins ${SEEDS.length - lost.length}/${SEEDS.length} seeds (longest ${plies} plies)`;
+          if (lost.length) fail(id, 'following hints does not win: ' + lost.join(', '));
           break;
         }
         if (st.goal !== 'chompAll') { info = 'real game vs level ' + st.level; break; }

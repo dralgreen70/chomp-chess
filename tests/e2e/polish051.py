@@ -1,0 +1,97 @@
+# Regression checks for v0.5.1: broken saved games, Coach Dad across a reload, Coach Dad in Pass-and-Play.
+# Needs Python Playwright and Chrome.
+import asyncio, json, os
+from playwright.async_api import async_playwright
+HERE = os.path.dirname(os.path.abspath(__file__))
+PAGE = 'file://' + os.path.join(HERE, '..', '..', 'artifact', 'index.html')
+CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
+KEY = 'chompchess.game.v1:p1'
+fails = 0
+def ok(c, msg):
+    global fails
+    if not c: fails += 1
+    print(('PASS ' if c else 'FAIL ') + msg, flush=True)
+
+CFG = {'board': 'mini', 'opp': 'bot', 'level': 1, 'hcap': 'none', 'side': 'w', 'turn': 'off'}
+BROKEN = [
+    ('corrupt JSON', 'not json {'),
+    ('board "huge"', json.dumps({'cfg': {'board': 'huge'}, 'moves': [{'f': 6, 't': 11, 'p': None}]})),
+    ('unknown opponent', json.dumps({'cfg': dict(CFG, opp='alien'), 'moves': [{'f': 6, 't': 11, 'p': None}]})),
+    ('square off the board', json.dumps({'cfg': CFG, 'moves': [{'f': 6, 't': 99, 'p': None}]})),
+    ('fractional square', json.dumps({'cfg': CFG, 'moves': [{'f': 6.5, 't': 11, 'p': None}]})),
+    ('bad promotion piece', json.dumps({'cfg': CFG, 'moves': [{'f': 6, 't': 11, 'p': 'k'}]})),
+    ('illegal move list', json.dumps({'cfg': CFG, 'moves': [{'f': 0, 't': 24, 'p': None}]})),
+    ('legal then illegal', json.dumps({'cfg': CFG, 'moves': [{'f': 6, 't': 11, 'p': None}, {'f': 6, 't': 11, 'p': None}]})),
+    ('moves not a list', json.dumps({'cfg': CFG, 'moves': 'e2e4'})),
+]
+
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME)
+        errs = []
+        async def page(w=1180, h=820):
+            ctx = await b.new_context(viewport={'width': w, 'height': h}, has_touch=True)
+            pg = await ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
+            await pg.goto(PAGE); await pg.evaluate("localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(300)
+            return pg
+        stored = lambda pg: pg.evaluate(f"localStorage.getItem('{KEY}')")
+        moves = lambda pg: pg.evaluate(f"(JSON.parse(localStorage.getItem('{KEY}')||'null')||{{moves:[]}}).moves.length")
+        on = lambda pg, id: pg.evaluate(f"document.getElementById('{id}').classList.contains('on')")
+
+        # 3: broken saves never throw and never leave a broken Continue button
+        pg = await page()
+        for name, raw in BROKEN:
+            n0 = len(errs)
+            await pg.evaluate(f"localStorage.setItem('{KEY}', {json.dumps(raw)})"); await pg.reload(); await pg.wait_for_timeout(300)
+            hidden = await pg.evaluate("document.getElementById('continue').hidden")
+            gone = await stored(pg) is None
+            # also press Continue even though it is hidden, with the bad save put back after Home was drawn
+            await pg.evaluate(f"localStorage.setItem('{KEY}', {json.dumps(raw)}); document.getElementById('continue').click()"); await pg.wait_for_timeout(300)
+            home = await pg.evaluate("document.getElementById('home').style.display !== 'none' && !document.getElementById('game').classList.contains('on')")
+            ok(hidden and gone and home and len(errs) == n0 and await stored(pg) is None and await pg.evaluate("document.getElementById('continue').hidden"),
+               f'broken save ({name}): no error, no Continue, save cleared, still on Home')
+        # a good save still works
+        await pg.evaluate(f"localStorage.setItem('{KEY}', {json.dumps(json.dumps({'cfg': CFG, 'moves': [{'f': 6, 't': 11, 'p': None}]}))})"); await pg.reload(); await pg.wait_for_timeout(300)
+        ok(not await pg.evaluate("document.getElementById('continue').hidden"), 'a good save still shows Continue')
+        await pg.click('#continue'); await pg.wait_for_timeout(600)
+        ok(await on(pg, 'game'), 'a good save still continues')
+        await pg.context.close()
+
+        # 4: Coach Dad's "Uh oh!" survives a reload (5x5 vs bot level 1, knight b1 to c3 hangs it)
+        pg = await page()
+        async def c(s): return await pg.eval_on_selector(f'.sq[data-s="{s}"]', 'e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}')
+        await pg.click('#play'); await pg.wait_for_timeout(500)
+        await pg.mouse.click(*(await c(1))); await pg.wait_for_timeout(150); await pg.mouse.click(*(await c(12))); await pg.wait_for_timeout(2600)
+        ok(await on(pg, 'ov-coach') and await moves(pg) == 1, 'Coach Dad asks after the knight is left hanging')
+        await pg.reload(); await pg.wait_for_timeout(400)
+        ok(await pg.evaluate("!document.getElementById('continue').hidden"), 'Continue shows after reloading with the prompt open')
+        await pg.click('#continue'); await pg.wait_for_timeout(2500)
+        ok(await on(pg, 'ov-coach'), 'the "Uh oh!" prompt comes back on Continue')
+        ok(await moves(pg) == 1 and await pg.evaluate("!!document.querySelector('.sq.coach[data-s=\"12\"]')"), 'the bot has not moved and the knight is still marked')
+        await pg.click('#coach-undo'); await pg.wait_for_timeout(700)
+        knight = await pg.evaluate("[...document.querySelectorAll('.pc')].some(e=>e.style.left==='20%'&&e.style.top==='80%')")
+        ok(not await on(pg, 'ov-coach') and knight and await stored(pg) is None, 'Oops still takes the move back (knight home on b1)')
+        # Keep it after a reload: the bot then plays on
+        await pg.mouse.click(*(await c(1))); await pg.wait_for_timeout(150); await pg.mouse.click(*(await c(12))); await pg.wait_for_timeout(2600)
+        await pg.reload(); await pg.wait_for_timeout(400); await pg.click('#continue'); await pg.wait_for_timeout(800)
+        await pg.click('#coach-keep'); await pg.wait_for_timeout(3500)
+        ok(await moves(pg) >= 2 and not await on(pg, 'ov-coach'), 'Keep it after a reload lets the bot play on')
+        await pg.reload(); await pg.wait_for_timeout(400); await pg.click('#continue'); await pg.wait_for_timeout(800)
+        ok(not await on(pg, 'ov-coach'), 'once answered, the prompt does not come back on the next Continue')
+        await pg.context.close()
+
+        # 5: no Coach Dad prompt when the grown-up leaves a piece hanging in Pass-and-Play
+        pg = await page()
+        await pg.evaluate("document.querySelectorAll('#o-opp .opt')[1].click()"); await pg.wait_for_timeout(150)
+        await pg.click('#play'); await pg.wait_for_timeout(500)
+        await pg.mouse.click(*(await c(5))); await pg.wait_for_timeout(150); await pg.mouse.click(*(await c(10))); await pg.wait_for_timeout(2600)
+        ok(not await on(pg, 'ov-coach') and await moves(pg) == 1, 'couch: the kid\'s safe move gets no prompt')
+        await pg.mouse.click(*(await c(16))); await pg.wait_for_timeout(150); await pg.mouse.click(*(await c(10))); await pg.wait_for_timeout(2600)
+        ok(await moves(pg) == 2 and not await on(pg, 'ov-coach'), 'couch: no Coach Dad prompt when the grown-up leaves a piece hanging')
+        await pg.context.close()
+
+        ok(not errs, f'no page errors {errs}')
+        await b.close()
+    print('V0.5.1 CHECKS:', 'ALL PASS' if not fails else f'{fails} FAILED')
+    if fails: raise SystemExit(1)
+asyncio.run(main())

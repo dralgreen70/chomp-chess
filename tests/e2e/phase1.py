@@ -53,6 +53,39 @@ async def main():
             ok(await visible_and_tappable(pg, '#b-home'), f'{name}: Home fully visible and tappable in a lesson')
             await pg.context.close()
 
+        # v0.5.1: Play and Continue sit in a tray below the options and never cover one
+        LAYOUT = [('iPad portrait', 820, 1180), ('iPad landscape', 1180, 820), ('iPhone', 390, 844), ('iPhone SE', 375, 667), ('iPhone landscape', 844, 390)]
+        SAVE = "localStorage.setItem('chompchess.game.v1:p1', JSON.stringify({t:1,cfg:{board:'mini',opp:'bot',level:1,hcap:'none',side:'w',turn:'off'},moves:[{f:6,t:11,p:null}]}))"
+        OVERLAP = """() => {
+          const sc = document.getElementById('home-scroll').getBoundingClientRect();
+          const tray = ['#play', '#continue'].map(s => document.querySelector(s)).filter(e => !e.hidden).map(e => e.getBoundingClientRect());
+          const bad = [];
+          for (const e of document.querySelectorAll('#home-scroll button, #home-scroll .lab, #home-scroll .who')) {
+            if (!e.offsetParent) continue;
+            const r = e.getBoundingClientRect();
+            // the part of it that can be seen: clipped by the scrolling area and the screen
+            const v = { l: Math.max(r.left, sc.left, 0), t: Math.max(r.top, sc.top, 0), r: Math.min(r.right, sc.right, innerWidth), b: Math.min(r.bottom, sc.bottom, innerHeight) };
+            if (v.r <= v.l || v.b <= v.t) continue;
+            for (const p of tray) if (v.l < p.right && v.r > p.left && v.t < p.bottom && v.b > p.top) bad.push(e.id || e.textContent.trim().slice(0, 20));
+          }
+          return bad;
+        }"""
+        for name, w, h in LAYOUT:
+            for cont in (False, True):
+                for opp in (0, 1):
+                    pg = await page(w, h)
+                    if cont: await pg.evaluate(SAVE); await pg.reload(); await pg.wait_for_timeout(300)
+                    await pg.evaluate(f"document.querySelectorAll('#o-opp .opt')[{opp}].click()"); await pg.wait_for_timeout(150)
+                    tag = f"{name}{' + Continue' if cont else ''}, {'bot' if opp == 0 else 'grown-up'}"
+                    if cont: ok(await pg.evaluate("!document.getElementById('continue').hidden"), f'{tag}: Continue is showing')
+                    ok(await visible_and_tappable(pg, '#play'), f'{tag}: Play fully visible without scrolling')
+                    top = await pg.evaluate(OVERLAP)
+                    await pg.evaluate("(()=>{const s=document.getElementById('home-scroll');s.scrollTop=s.scrollHeight})()"); await pg.wait_for_timeout(100)
+                    bottom = await pg.evaluate(OVERLAP)
+                    last = await pg.evaluate("(()=>{const s=document.getElementById('home-scroll').getBoundingClientRect();const t=[...document.querySelectorAll('#home-scroll .team .opt')].pop().getBoundingClientRect();return t.bottom<=s.bottom+1&&t.top>=s.top-1})()")
+                    ok(not top and not bottom and last, f'{tag}: nothing under Play at top {top} or bottom {bottom}; team pickers scroll clear: {last}')
+                    await pg.context.close()
+
         pg = await page(1180, 820)
         async def c(s): return await pg.eval_on_selector(f'.sq[data-s="{s}"]', 'e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}')
         async def dragmv(a, z):
@@ -78,9 +111,16 @@ async def main():
         pos7 = await pg.evaluate("[...document.querySelectorAll('.pc')].some(e=>e.style.left==='40%'&&e.style.top==='60%'&&!e.style.transform)")
         ok(len(s2['moves']) == n1 and pos7 and await pg.evaluate("!document.querySelector('.sq.sel')"), 'illegal drop snaps back, changes nothing and clears the selection')
         # 3: tap-then-tap still works
-        await pg.mouse.click(*(await c(7))); await pg.wait_for_timeout(150); await pg.mouse.click(*(await c(12))); await pg.wait_for_timeout(2600)
+        # (the bot's reply is random, so use a pawn that can still step forward rather than always c2-c3)
+        tf = tt = None
+        for f in (7, 8, 9, 5):
+            await pg.mouse.click(*(await c(f))); await pg.wait_for_timeout(150)
+            t = await pg.evaluate("(()=>{const d=document.querySelector('.sq.mv');return d?+d.dataset.s:null})()")
+            if t is not None: tf, tt = f, t; break
+            await pg.mouse.click(*(await c(f))); await pg.wait_for_timeout(100)
+        await pg.mouse.click(*(await c(tt))); await pg.wait_for_timeout(2600)
         s3 = await saved()
-        ok(len(s3['moves']) > n1 and {'f': 7, 't': 12, 'p': None} in s3['moves'], 'tap-then-tap still moves')
+        ok(len(s3['moves']) > n1 and {'f': tf, 't': tt, 'p': None} in s3['moves'], f'tap-then-tap still moves ({tf} to {tt})')
         # 4: game survives a reload; Continue Game on Home
         before = len(s3['moves'])
         await pg.reload(); await pg.wait_for_timeout(400)
@@ -89,6 +129,7 @@ async def main():
         back = await pg.evaluate("document.getElementById('game').classList.contains('on')")
         pawn = await pg.evaluate("[...document.querySelectorAll('.pc')].some(e=>e.style.left==='20%'&&e.style.top==='40%')")
         ok(back and pawn and len((await saved())['moves']) == before, 'Continue Game restores the same position')
+        if await pg.evaluate("document.getElementById('ov-coach').classList.contains('on')"): await pg.click('#coach-keep'); await pg.wait_for_timeout(300)
         # 5b: intro Next hidden until a move
         await pg.click('#b-home'); await pg.wait_for_timeout(300)
         await pg.evaluate("localStorage.setItem('chompchess.profiles.v1', JSON.stringify({list:[{id:'t',name:'Tester',av:0,track:'big'}],cur:'t'}));localStorage.setItem('chompchess.learn.v1:t', JSON.stringify({done:{},all:true,story:{p:1,r:1,n:1,b:1,q:1,k:1}}))"); await pg.reload(); await pg.wait_for_timeout(300)

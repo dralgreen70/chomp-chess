@@ -16,5 +16,8 @@ check(/u\.lang = 'en-US'/.test(game), "say() must set u.lang = 'en-US'");
 check(!/speechSynthesis\.cancel\(\);\s*const u/.test(game), 'say() must not cancel right before creating and speaking');
 // 4. Script animations honour reduced motion
 check(/prefers-reduced-motion: reduce/.test(game) && /skipping = !!RM\.matches/.test(game), 'doMove must honour prefers-reduced-motion');
+// 5. v0.5.1: Play sits in its own tray, never sticky over the options
+check(!/#play\{[^}]*position:\s*sticky/.test(tpl), '#play must not be position:sticky (it covered setup options)');
+check(/<div id="tray">[\s\S]*id="continue"[\s\S]*id="play"[\s\S]*<\/div><\/div>\s*<\/section>/.test(tpl), 'Continue and Play must live in #tray, outside the scrolling options');
 console.log(bad ? `${bad} UI CHECK FAILURES` : 'UI CHECKS OK');
 process.exitCode = bad ? 1 : 0;

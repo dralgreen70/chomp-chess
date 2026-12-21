@@ -21,7 +21,7 @@ Kid-friendly chess for ages 5–10, built for the iPad. Toy army men battle sill
 - Army or Monsters for each side, plus a one-tap switch to classic chess pieces
 - Tap-then-tap or drag-and-drop moves (illegal drops snap back), glowing legal moves, a Chomp Zone that shows pieces in danger (risky squares are striped diamonds, readable without color), unlimited undo and a hint button
 - Games in progress are saved on the device; Home shows **Continue game** after a reload
-- Six capture animations (swallow-and-burp, stomp, tail-whack, grenade, sword clang, cannon pop), synthesized sound effects and spoken prompts in US English
+- Seven capture animations (swallow-and-burp, stomp, tail-whack, grenade, sword clang, cannon pop, bonk), synthesized sound effects and spoken prompts in US English
 - Respects the device's Reduce Motion setting
 
 **Lessons** (46 lessons in 13 units)
@@ -67,6 +67,7 @@ tests/
   e2e/phase1.py       toolbar and Play visible on iPad/iPhone sizes, drag-and-drop, Continue game,
                       intro Next, reduced motion, color-blind marks, speech
   e2e/phase2.py       players, tracks, prizes, Coach Dad, playing second, board turning, every mini-game, stories
+  e2e/polish051.py    broken saved games, Coach Dad across a reload, no Coach Dad for the grown-up
 ```
 
 ## Working on it

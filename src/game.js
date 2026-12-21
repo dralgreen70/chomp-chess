@@ -206,23 +206,52 @@ const gkey = () => 'chompchess.game.v1:' + curProfile().id;
 function saveGame() {
   if (mode !== 'game' || !G || over) return;
   if (!G.history.length) return clearGame();
-  try { localStorage.setItem(gkey(), JSON.stringify({ t: Date.now(), cfg: { board: S.board, opp: S.opp, level: S.level, hcap: S.hcap, side: kidSide(), turn: S.turn }, moves: G.history.map(u => ({ f: u.m.from, t: u.m.to, p: u.m.promo || null })) })); } catch (e) {}
+  try { localStorage.setItem(gkey(), JSON.stringify({ t: Date.now(), cfg: { board: S.board, opp: S.opp, level: S.level, hcap: S.hcap, side: kidSide(), turn: S.turn }, coach: coachOpen, moves: G.history.map(u => ({ f: u.m.from, t: u.m.to, p: u.m.promo || null })) })); } catch (e) {}
 }
 function clearGame() { try { localStorage.removeItem(gkey()); } catch (e) {} }
-function savedGame() { try { const s = JSON.parse(localStorage.getItem(gkey())); return s && s.moves && s.moves.length && s.cfg ? s : null; } catch (e) { return null; } }
+// A saved game is only offered if it could really be replayed; anything else is thrown away.
+function validSave(s) {
+  if (!s || typeof s !== 'object' || !s.cfg || typeof s.cfg !== 'object') return false;
+  const c = s.cfg, n = c.board === 'mini' ? 25 : c.board === 'full' ? 64 : 0;
+  if (!n || (c.opp !== 'bot' && c.opp !== 'couch')) return false;
+  if (c.hcap != null && typeof c.hcap !== 'string') return false;
+  if (c.side != null && c.side !== 'w' && c.side !== 'b') return false;
+  if (!Array.isArray(s.moves) || !s.moves.length) return false;
+  const sq = v => typeof v === 'number' && Math.floor(v) === v && v >= 0 && v < n;
+  if (!s.moves.every(m => m && sq(m.f) && sq(m.t) && (m.p == null || 'qrbn'.indexOf(m.p) >= 0 && m.p.length === 1))) return false;
+  try { replayGame(s.cfg, s.moves); return true; } catch (e) { return false; }
+}
+function savedGame() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(gkey())); } catch (e) { s = undefined; }
+  if (s === null) return null; // nothing saved
+  if (validSave(s)) return s;
+  clearGame(); return null;
+}
 function continueGame() {
-  const s = savedGame(); if (!s) return;
-  Object.assign(S, s.cfg); save(); startGame(s.moves);
+  const s = savedGame(); if (!s) { drawHome(); return; }
+  const keep = Object.assign({}, S);
+  try { Object.assign(S, s.cfg); startGame(s.moves, !!s.coach); save(); }
+  catch (e) { // a save that can't be replayed: forget it and stay on Home
+    Object.assign(S, keep); clearGame(); mode = 'game'; G = null; show('home'); drawHome();
+  }
 }
 
 // ====================== GAME SETUP ======================
-function startGame(replay) {
-  const hc = S.opp === 'couch' && S.hcap !== 'none' ? { handicap: S.hcap.split(''), handicapSide: kidSide() === 'w' ? 'b' : 'w' } : {};
-  G = Engine.newGame(S.board, hc);
-  if (replay) for (const r of replay) {
-    const m = Engine.legal(G, r.f).find(m => m.to === r.t && (m.promo || null) === (r.p || null));
-    if (!m) break; Engine.make(G, m);
+// Set up a board for these settings and replay moves on it; an illegal move means the save is corrupt.
+function replayGame(cfg, moves) {
+  const side = cfg.side || 'w';
+  const hc = cfg.opp === 'couch' && cfg.hcap && cfg.hcap !== 'none' ? { handicap: cfg.hcap.split(''), handicapSide: side === 'w' ? 'b' : 'w' } : {};
+  const g = Engine.newGame(cfg.board, hc);
+  if (moves) for (const r of moves) {
+    const m = Engine.status(g).over ? null : Engine.legal(g, r.f).find(m => m.to === r.t && (m.promo || null) === (r.p || null));
+    if (!m) throw new Error('corrupt saved game');
+    Engine.make(g, m);
   }
+  return g;
+}
+function startGame(replay, coachResume) {
+  G = replayGame(S, replay); coachOpen = false;
   over = null; sel = -1; selMoves = []; hintMv = null; busy = false; thinking = false; taught = new Set();
   clearTimeout(botTimer); botTimer = null;
   mode = 'game'; L = null;
@@ -231,7 +260,10 @@ function startGame(replay) {
   render();
   if (!replay) { clearGame(); say(kidSide() === 'w' ? (S.opp === 'bot' ? "Let's play! You go first." : "Let's play! Kid goes first.") : (S.opp === 'bot' ? "Let's play! You go second, so the bot starts." : "Let's play! The grown-up goes first.")); }
   else say('Welcome back! Your turn.');
-  const st = Engine.status(G); if (st.over) endGame(st, true); else next();
+  const st = Engine.status(G);
+  // Coach Dad's "Uh oh!" was open when the game was saved: ask again instead of letting the bot move
+  const h = coachResume && !st.over && S.coach && G.history.length && G.history[G.history.length - 1].m && G.board[G.history[G.history.length - 1].m.to] && G.board[G.history[G.history.length - 1].m.to].c === kidSide() ? hanging(kidSide()) : [];
+  if (st.over) endGame(st, true); else if (h.length) { renderSide(); coachAsk(h[0]); } else next();
   snap();
 }
 function buildBoard() {
@@ -618,7 +650,7 @@ async function slide(el, from, to, t) {
 }
 
 // ====================== COACH DAD: flags a piece the kid just left hanging ======================
-let coachPre = null;
+let coachPre = null, coachOpen = false;
 function hanging(c) { // kid pieces the other side could win by chomping (exchange counted)
   const o = c === 'w' ? 'b' : 'w', turn = G.turn, ep = G.ep, out = [];
   G.turn = o;
@@ -633,14 +665,14 @@ function coachAsk(h) {
   $('coach-pcs').innerHTML = svgPiece(themeOf(c), h.p.t, c) + `<span>${UICON.sword}</span>` + svgPiece(themeOf(o), h.by.t, o);
   document.querySelectorAll('.sq.coach').forEach(d => d.classList.remove('coach'));
   const d = document.querySelector(`.sq[data-s="${h.s}"]`); if (d) d.classList.add('coach');
-  $('ov-coach').classList.add('on'); SFX.check();
+  $('ov-coach').classList.add('on'); SFX.check(); coachOpen = true;
   say(`Uh oh! Your ${pieceName(themeOf(c), h.p.t)} can be chomped by the ${pieceName(themeOf(o), h.by.t)}. Want to take it back?`);
 }
 function coachDone(undo) {
-  $('ov-coach').classList.remove('on');
+  $('ov-coach').classList.remove('on'); coachOpen = false;
   document.querySelectorAll('.sq.coach').forEach(d => d.classList.remove('coach'));
   if (undo) { Engine.unmake(G); over = null; sel = -1; selMoves = []; hintMv = null; SFX.undo(); say('Okay! Try another move.'); render(); saveGame(); snap(); return; }
-  say('Okay, your choice!'); next();
+  say('Okay, your choice!'); saveGame(); next();
 }
 $('coach-undo').addEventListener('click', () => coachDone(true));
 $('coach-keep').addEventListener('click', () => coachDone(false));
